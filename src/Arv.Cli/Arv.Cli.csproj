@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>arv</AssemblyName>
+    <RootNamespace>Arv.Cli</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Keep the publish folder to the single native binary (plus its native debug symbols). -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+
+  <!-- Keep managed .pdb files of referenced projects (Arv.Core) out of the publish folder only;
+       ordinary builds keep them so debug-mode stack traces have line numbers. -->
+  <Target Name="ArvDropReferencePdbsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Arv.Core\Arv.Core.csproj" />
+    <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" Version="11.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Arv.Cli.Tests" />
+  </ItemGroup>
+
+  <!--
+    web/ embedding (FR-026..FR-029, research.md R-BUILD-3).
+    -p:ArvSkipWeb=true skips npm for ordinary builds and tests; publish refuses it.
+  -->
+  <PropertyGroup>
+    <ArvWebDir>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..\..\web'))</ArvWebDir>
+    <ArvWebDist>$(ArvWebDir)dist\</ArvWebDist>
+    <ArvSkipWeb Condition="'$(ArvSkipWeb)' == ''">false</ArvSkipWeb>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ArvWebInput Include="$(ArvWebDir)src\**;$(ArvWebDir)public\**;$(ArvWebDir)index.html;$(ArvWebDir)vite.config.ts;$(ArvWebDir)tsconfig*.json;$(ArvWebDir)package.json;$(ArvWebDir)package-lock.json" />
+  </ItemGroup>
+
+  <!-- npm ci only when the lockfile is newer than the node_modules marker. -->
+  <Target Name="ArvNpmCi" Condition="'$(ArvSkipWeb)' != 'true'"
+          Inputs="$(ArvWebDir)package-lock.json" Outputs="$(ArvWebDir)node_modules\.package-lock.json">
+    <Exec Command="npm ci --no-audit --no-fund" WorkingDirectory="$(ArvWebDir)" />
+    <Touch Files="$(ArvWebDir)node_modules\.package-lock.json" />
+  </Target>
+
+  <!-- vite build only when web inputs changed. -->
+  <Target Name="ArvBuildWeb" DependsOnTargets="ArvNpmCi" Condition="'$(ArvSkipWeb)' != 'true'"
+          Inputs="@(ArvWebInput)" Outputs="$(ArvWebDist)index.html">
+    <Exec Command="npm run build" WorkingDirectory="$(ArvWebDir)" />
+    <Touch Files="$(ArvWebDist)index.html" />
+  </Target>
+
+  <!-- Always runs, so incremental skips above still embed the existing dist. -->
+  <Target Name="ArvEmbedWeb" BeforeTargets="BeforeBuild" DependsOnTargets="ArvBuildWeb">
+    <Error Condition="'$(_IsPublishing)' == 'true' And '$(ArvSkipWeb)' == 'true'"
+           Text="arv: ArvSkipWeb=true is not allowed for publish; the web UI must be embedded." />
+    <Error Condition="'$(_IsPublishing)' == 'true' And !Exists('$(ArvWebDist)index.html')"
+           Text="arv: web/dist/index.html is missing; publish requires the web build." />
+    <ItemGroup>
+      <ArvWebFile Include="$(ArvWebDist)**\*" />
+      <!-- Manifest paths must use '/', also on Windows where RecursiveDir uses '\'. -->
+      <EmbeddedResource Include="@(ArvWebFile)"
+                        Link="webroot/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    </ItemGroup>
+    <PropertyGroup Condition="'@(ArvWebFile)' != ''">
+      <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
+    </PropertyGroup>
+  </Target>
+</Project>

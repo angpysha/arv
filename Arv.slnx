@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Arv.Cli/Arv.Cli.csproj" />
+    <Project Path="src/Arv.Core/Arv.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Arv.Cli.Tests/Arv.Cli.Tests.csproj" />
+    <Project Path="tests/Arv.Core.Tests/Arv.Core.Tests.csproj" />
+  </Folder>
+</Solution>

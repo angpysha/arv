@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Arv.Core</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="11.0.0" />
+    <PackageReference Include="SQLitePCLRaw.provider.sqlite3" Version="3.0.5" />
+    <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="3.0.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Schema migrations: NNNN_<name>.sql, NNNN = target schema version (see Storage/Migrator.cs). -->
+    <EmbeddedResource Include="Storage/Migrations/*.sql" LogicalName="Arv.Core.Storage.Migrations.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Arv.Core.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+bin/
+obj/
+out/
+artifacts/
+TestResults/
+web/node_modules/
+web/dist/
+.arv/
+*.user
+.DS_Store

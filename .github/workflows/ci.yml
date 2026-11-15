@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            rid: osx-arm64
+            exe: arv
+          - os: windows-2025
+            rid: win-x64
+            exe: arv.exe
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Publish (Native AOT)
+        shell: bash
+        run: |
+          dotnet publish src/Arv.Cli -c Release -r ${{ matrix.rid }} -o out 2>&1 | tee publish.log
+          test ${PIPESTATUS[0]} -eq 0
+
+      - name: Check for IL warnings
+        shell: bash
+        run: |
+          if grep -E 'IL[0-9]{4}' publish.log; then
+            echo "::error::AOT/trim warnings (IL####) found in publish output"
+            exit 1
+          fi
+
+      - name: Smoke test --version
+        shell: bash
+        run: |
+          output="$(./out/${{ matrix.exe }} --version)"
+          echo "$output"
+          echo "$output" | grep -q '^arv '
+
+      - name: Test
+        shell: bash
+        env:
+          ARV_PUBLISH_TEST: "1"
+          CI: "true"
+        run: dotnet test -c Release
