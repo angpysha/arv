@@ -42,6 +42,7 @@ public sealed class CommandContext : IDisposable
     public string WorkingDirectory { get; }
     public RepoInfo Repo { get; }                  // лінивий; кидає ArvException поза репо
     public ArvStore Store { get; }                 // лінивий; відкриває/мігрує .arv/arv.db
+    public Git Git { get; }                        // (002) той самий екземпляр, що для Repo/Store
     public void Dispose();                         // закриває Store; викликає диспетчер після Run
 }
 ```
@@ -64,9 +65,21 @@ public sealed class Git
     public Git(string? searchPath = null, IReadOnlyDictionary<string, string>? environment = null);
     public string ExecutablePath { get; }                                  // git / git.exe з PATH
     public GitResult Run(string workingDirectory, params string[] args);   // LC_ALL=C, \r\n → \n
+    // (002) env/stdin на один виклик; options не null
+    public GitResult Run(string workingDirectory, GitRunOptions options, params string[] args);
+    // (002) stdout сирими байтами, без нормалізації \r\n; stderr нормалізований
+    public GitRawResult RunRaw(string workingDirectory, GitRunOptions? options, params string[] args);
 }
 public sealed record GitResult(int ExitCode, string Stdout, string Stderr) { public bool Success { get; } }
+public sealed record GitRunOptions                                          // (002)
+{
+    public IReadOnlyDictionary<string, string?>? Environment { get; init; } // null = прибрати змінну
+    public byte[]? StandardInput { get; init; }
+}
+public sealed record GitRawResult(int ExitCode, byte[] Stdout, string Stderr) { public bool Success { get; } }
 ```
+
+- (002) Порядок середовища: `LC_ALL=C`, далі env конструктора, далі `options.Environment`.
 
 - `RepoLocator` робить один виклик `git rev-parse --is-bare-repository --is-inside-git-dir
   --absolute-git-dir --show-toplevel`. Усередині `.git/` `--show-toplevel` завершується кодом 128,
@@ -86,8 +99,13 @@ public sealed class ArvStore : IDisposable
     public SqliteConnection OpenConnection();             // нове з'єднання з PRAGMA foreign_keys/busy_timeout
     public string DatabasePath { get; }
     public int SchemaVersion { get; }
+    public string StoreKey { get; }                       // (002) 12 hex з таблиці meta, ключ ref-ів
 }
 ```
+
+- (002) Міграція `0002_meta.sql` додає таблицю `meta (key, value)` з `store_key`; ref-и знімків
+  мають вигляд `refs/arv/<store_key>/r_<id>/<n>` (`docs/plan.md` §4.2).
+- (002) `ArvException` більше не `sealed`: від нього походить `ReviewException`.
 
 - Провайдер SQLite вибирається один раз у статичному ініціалізаторі сховища (R-SQL-1).
 - Нова міграція: лише новий файл `src/Arv.Core/Storage/Migrations/NNNN_<назва>.sql`, де `NNNN` —
@@ -121,6 +139,8 @@ public static class EmbeddedWeb
   `Arv.Cli.Tests` підключений як linked-файл. API: `new TempGitRepo(withInitialCommit)`, `Root`
   (канонічний шлях від git), `PathOf`, `WriteFile`, `CreateDirectory`, `RunGit`, `RunGitIn`,
   `Snapshot()` (без `.arv/`), `GitEnvironment`; git ізольований від глобального/системного config.
+  (002) `Snapshot(excludeArvRefs: true)` не враховує ref-и `refs/arv/`; `Commit(message)` —
+  `add -A` + коміт, повертає sha; `SwitchNewBranch(name)`.
 - `ArvProcess.RunExecutable(...)` → `ProcessResult(ExitCode, Stdout, Stderr)`; запускає apphost
   `arv`/`arv.exe` з bin тестів. `RepoRootFinder.Find()` — корінь репо (підйом до `Arv.slnx`).
 - `Dispatcher.Run(string[] args, IReadOnlyList<ICommand> commands, ConsoleIo io)` — внутрішньопроцесний

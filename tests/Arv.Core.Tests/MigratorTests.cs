@@ -27,12 +27,35 @@ public sealed class MigratorTests
         var version = Migrator.Embedded.Migrate(db);
 
         Assert.AreEqual(Migrator.Embedded.LatestVersion, version);
-        Assert.AreEqual(1, Migrator.Embedded.LatestVersion);
-        Assert.AreEqual(1L, Sql.UserVersion(db));
-        foreach (var table in new[] { "review", "round", "thread", "comment" })
+        Assert.AreEqual(2, Migrator.Embedded.LatestVersion);
+        Assert.AreEqual(2L, Sql.UserVersion(db));
+        foreach (var table in new[] { "review", "round", "thread", "comment", "meta" })
         {
             Assert.IsTrue(Sql.TableExists(db, table), table);
         }
+
+        using var connection = Sql.OpenRaw(db);
+        Assert.MatchesRegex("^[0-9a-f]{12}$", (string)Sql.Scalar(connection, "SELECT value FROM meta WHERE key = 'store_key'")!);
+    }
+
+    [TestMethod]
+    public void Embedded_FromV1_AddsMetaAndKeepsData()
+    {
+        using var repo = new TempGitRepo();
+        var db = Path.Combine(repo.BaseDirectory, "v1.db");
+        var v1 = Migrator.LoadEmbedded().Where(m => m.Version == 1).ToArray();
+        Assert.AreEqual(1, new Migrator(v1).Migrate(db));
+        using (var connection = Sql.OpenRaw(db))
+        {
+            Sql.Exec(connection, "INSERT INTO review (branch, target_branch, created_at) VALUES ('feat', 'main', '2026-11-15T20:52:03.123Z');");
+        }
+
+        Assert.AreEqual(2, Migrator.Embedded.Migrate(db));
+
+        using var check = Sql.OpenRaw(db);
+        Assert.AreEqual(1L, Sql.Long(check, "SELECT count(*) FROM review"));
+        Assert.AreEqual(1L, Sql.Long(check, "SELECT count(*) FROM meta"));
+        Assert.MatchesRegex("^[0-9a-f]{12}$", (string)Sql.Scalar(check, "SELECT value FROM meta WHERE key = 'store_key'")!);
     }
 
     [TestMethod]
@@ -49,6 +72,7 @@ public sealed class MigratorTests
         }
 
         Assert.AreEqual("0001_initial", migrations[0].Name);
+        Assert.AreEqual("0002_meta", migrations[1].Name);
     }
 
     [TestMethod]
@@ -101,7 +125,7 @@ public sealed class MigratorTests
 
         var ex = Assert.ThrowsExactly<ArvException>(() => Migrator.Embedded.Migrate(db));
 
-        Assert.AreEqual("database schema v99 is newer than this arv supports (v1). Update arv.", ex.Message);
+        Assert.AreEqual("database schema v99 is newer than this arv supports (v2). Update arv.", ex.Message);
         Assert.AreEqual(sha, Sql.FileSha(db));
         Assert.AreEqual(mtime, File.GetLastWriteTimeUtc(db));
         Assert.AreEqual(99L, Sql.UserVersion(db));

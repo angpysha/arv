@@ -42,7 +42,7 @@ public sealed class DispatcherRepoTests
         var (code, @out, err) = Run(sub, [StoreCommand()], "probe");
 
         Assert.AreEqual(0, code, err);
-        Assert.AreEqual("1", @out);
+        Assert.AreEqual("2", @out);
         Assert.IsTrue(File.Exists(Path.Combine(repo.Root, ".arv", "arv.db")));
         Assert.IsFalse(Directory.Exists(Path.Combine(sub, ".arv")));
     }
@@ -89,5 +89,18 @@ public sealed class DispatcherRepoTests
 
         Assert.AreEqual(0, code, err);
         Assert.AreEqual(repo.Root, root);
+    }
+
+    [TestMethod]
+    public void GitAccess_IsAvailableToCommands()
+    {
+        using var repo = new TempGitRepo();
+        Arv.Core.Git? git = null;
+        var cmd = new StubCommand("gitty", "reads git", ctx => { git = ctx.Git; return 0; });
+
+        var (code, _, err) = Run(repo.Root, [cmd], "gitty");
+
+        Assert.AreEqual(0, code, err);
+        Assert.IsNotNull(git);
     }
 }

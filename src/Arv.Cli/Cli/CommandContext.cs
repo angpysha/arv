@@ -43,6 +43,9 @@ public sealed class CommandContext : IDisposable
 
     public string WorkingDirectory { get; }
 
+    /// <summary>The git runner shared with <see cref="Repo"/> and <see cref="Store"/>; commands never create their own.</summary>
+    public Git Git => git;
+
     /// <summary>
     /// The git work tree containing <see cref="WorkingDirectory"/>. Resolved on first access;
     /// throws <see cref="ArvException"/> outside a work tree, in a bare repository or without git.

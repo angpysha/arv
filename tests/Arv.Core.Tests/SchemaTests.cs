@@ -49,11 +49,40 @@ public sealed class SchemaTests
     {
         using var connection = store.OpenConnection();
 
-        Assert.AreEqual(1L, Sql.Long(connection, "PRAGMA user_version"));
+        Assert.AreEqual(2L, Sql.Long(connection, "PRAGMA user_version"));
         Assert.AreEqual("wal", (string)Sql.Scalar(connection, "PRAGMA journal_mode")!);
         Assert.AreEqual(1L, Sql.Long(connection, "PRAGMA foreign_keys"));
         Assert.AreEqual(10000L, Sql.Long(connection, "PRAGMA busy_timeout"));
-        Assert.AreEqual(1, store.SchemaVersion);
+        Assert.AreEqual(2, store.SchemaVersion);
+    }
+
+    [TestMethod]
+    public void Meta_HoldsStoreKey_MatchingStoreProperty()
+    {
+        using var connection = store.OpenConnection();
+
+        Assert.AreEqual(1L, Sql.Long(connection, "SELECT count(*) FROM meta"));
+        Assert.AreEqual(store.StoreKey, (string)Sql.Scalar(connection, "SELECT value FROM meta WHERE key = 'store_key'")!);
+        Assert.MatchesRegex("^[0-9a-f]{12}$", store.StoreKey);
+    }
+
+    [TestMethod]
+    public void StoreKey_IsStableAcrossOpens_AndDiffersBetweenFreshDatabases()
+    {
+        using var other = new TempGitRepo();
+        var otherInfo = RepoLocator.Locate(other.Root, new Git());
+        string first;
+        using (var a = ArvStore.Open(otherInfo))
+        {
+            first = a.StoreKey;
+        }
+
+        using (var b = ArvStore.Open(otherInfo))
+        {
+            Assert.AreEqual(first, b.StoreKey);
+        }
+
+        Assert.AreNotEqual(store.StoreKey, first);
     }
 
     [TestMethod]
@@ -61,6 +90,7 @@ public sealed class SchemaTests
     [DataRow("round", "id,review_id,number,base_sha,head_sha,tree_hash,summary,verdict,verdict_note,created_at")]
     [DataRow("thread", "id,review_id,round_id,file,side,line_start,line_end,type,status,is_lesson")]
     [DataRow("comment", "id,thread_id,round_id,author,body,created_at")]
+    [DataRow("meta", "key,value")]
     public void Table_IsStrictWithExpectedColumns(string table, string columns)
     {
         using var connection = store.OpenConnection();

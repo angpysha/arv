@@ -17,11 +17,18 @@ public sealed class ArvStore : IDisposable
     {
         DatabasePath = databasePath;
         SchemaVersion = schemaVersion;
+        StoreKey = ReadStoreKey();
     }
 
     public string DatabasePath { get; }
 
     public int SchemaVersion { get; }
+
+    /// <summary>
+    /// 12 lowercase hex characters generated once by migration 0002 and stable for the life of the
+    /// database file; names the store's snapshot refs <c>refs/arv/&lt;store_key&gt;/...</c> (research R-REF-1).
+    /// </summary>
+    public string StoreKey { get; }
 
     public static ArvStore Open(RepoInfo repo) => Open(repo, Migrator.Embedded);
 
@@ -68,6 +75,20 @@ public sealed class ArvStore : IDisposable
     /// <summary>Connections are not pooled and are owned by callers, so there is nothing to release yet.</summary>
     public void Dispose()
     {
+    }
+
+    private string ReadStoreKey()
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT value FROM meta WHERE key = 'store_key'";
+        var value = command.ExecuteScalar() as string;
+        if (value is null || value.Length != 12 || !value.All(char.IsAsciiHexDigitLower))
+        {
+            throw new ArvException($"'{DatabasePath}' is not a valid arv database: missing or malformed store_key.");
+        }
+
+        return value;
     }
 
     private const int SqliteCorrupt = 11;

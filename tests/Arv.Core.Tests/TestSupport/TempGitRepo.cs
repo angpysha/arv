@@ -94,7 +94,8 @@ public sealed class TempGitRepo : IDisposable
     /// State of the work tree, index and refs outside <c>.arv/</c> (SC-007): status with untracked
     /// and ignored files, staged entries, refs, HEAD and a hash of every file.
     /// </summary>
-    public string Snapshot()
+    /// <param name="excludeArvRefs">Leave out refs under <c>refs/arv/</c> (arv's own snapshots, SC-004 of 002).</param>
+    public string Snapshot(bool excludeArvRefs = false)
     {
         var sb = new StringBuilder();
 
@@ -109,7 +110,15 @@ public sealed class TempGitRepo : IDisposable
         }
 
         sb.Append("# index\n").Append(RunGit("ls-files", "-s"));
-        sb.Append("# refs\n").Append(RunGit("for-each-ref"));
+        sb.Append("# refs\n");
+        foreach (var line in RunGit("for-each-ref").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!excludeArvRefs || !line.Contains("\trefs/arv/", StringComparison.Ordinal))
+            {
+                sb.Append(line).Append('\n');
+            }
+        }
+
         sb.Append("# HEAD\n").Append(File.ReadAllText(Path.Combine(Root, ".git", "HEAD")));
 
         sb.Append("# files\n");
@@ -125,6 +134,17 @@ public sealed class TempGitRepo : IDisposable
 
         return sb.ToString();
     }
+
+    /// <summary>Stages everything and commits with <paramref name="message"/>; returns the new HEAD sha.</summary>
+    public string Commit(string message)
+    {
+        RunGit("add", "-A");
+        RunGit("commit", "--quiet", "--allow-empty", "-m", message);
+        return RunGit("rev-parse", "HEAD").Trim();
+    }
+
+    /// <summary>Creates branch <paramref name="name"/> at HEAD and switches to it.</summary>
+    public void SwitchNewBranch(string name) => RunGit("switch", "--quiet", "-c", name);
 
     public void Dispose()
     {

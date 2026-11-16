@@ -37,15 +37,17 @@ public sealed class ConcurrencyTests
 
         var versions = await Task.WhenAll(tasks);
 
-        CollectionAssert.AreEqual(Enumerable.Repeat(1, Parallelism).ToArray(), versions);
+        CollectionAssert.AreEqual(Enumerable.Repeat(2, Parallelism).ToArray(), versions);
         var db = repo.PathOf(".arv/arv.db");
-        Assert.AreEqual(1L, Sql.UserVersion(db));
+        Assert.AreEqual(2L, Sql.UserVersion(db));
         using var connection = Sql.OpenRaw(db);
-        foreach (var table in new[] { "review", "round", "thread", "comment" })
+        foreach (var table in new[] { "review", "round", "thread", "comment", "meta" })
         {
             Assert.AreEqual(1L, Sql.Long(connection, $"SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = '{table}'"), table);
         }
 
+        Assert.AreEqual(1L, Sql.Long(connection, "SELECT count(*) FROM meta"));
+        Assert.AreEqual(1L, Sql.Long(connection, "SELECT count(*) FROM meta WHERE key = 'store_key'"));
         Assert.AreEqual("wal", (string)Sql.Scalar(connection, "PRAGMA journal_mode")!);
     }
 }
