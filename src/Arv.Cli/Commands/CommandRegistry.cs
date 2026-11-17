@@ -19,7 +19,10 @@ public static class CommandRegistry
     [
         new GateCommand(),
         new InitCommand(),
+        new ReplyCommand(),
+        new ServeCommand(),
         new ShowCommand(),
         new SubmitCommand(),
+        new WaitCommand(),
     ];
 }

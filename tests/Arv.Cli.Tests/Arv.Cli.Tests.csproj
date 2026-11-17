@@ -13,6 +13,9 @@
     <Compile Include="..\Arv.Core.Tests\TestSupport\GateRepo.cs" Link="TestSupport\GateRepo.cs" />
   </ItemGroup>
   <ItemGroup>
+    <None Update="Toon\Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Arv.Cli\Arv.Cli.csproj" />
   </ItemGroup>
 </Project>

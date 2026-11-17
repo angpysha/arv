@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Text;
+using Arv.Cli.Output.Toon;
 
 namespace Arv.Cli.Output;
 
@@ -34,6 +34,8 @@ public readonly struct ToonCell : IEquatable<ToonCell>
     internal string Encode() =>
         _text is null ? _number.ToString(CultureInfo.InvariantCulture) : ToonWriter.EncodeString(_text);
 
+    internal ToonValue ToValue() => _text is null ? ToonValue.From(_number) : ToonValue.From(_text);
+
     /// <inheritdoc />
     public bool Equals(ToonCell other) => string.Equals(_text, other._text, StringComparison.Ordinal) && _number == other._number;
 
@@ -51,25 +53,34 @@ public readonly struct ToonCell : IEquatable<ToonCell>
 }
 
 /// <summary>
-/// Minimal TOON (spec v4.4.0) writer for the shapes of plan §4.3: top-level primitive fields and
-/// tabular arrays of primitive cells. Lines end with LF, including the last one.
+/// Writer for the fixed shapes of the agent commands: top-level fields and tabular arrays. Since 005
+/// it is a facade over <see cref="ToonEncoder"/> (TOON spec v4.4): the document is encoded by the
+/// full encoder and <see cref="ToString"/> appends one LF (owner decision OQ-2). The 002 API and its
+/// output for valid input are unchanged; keys must still be bare TOON identifiers.
 /// </summary>
 public sealed class ToonWriter
 {
-    private readonly StringBuilder _sb = new();
+    private readonly ToonObject _root = new();
 
     /// <summary>Writes <c>key: value</c> with a string value (quoted when required).</summary>
     public ToonWriter Field(string key, string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return Line(key, EncodeString(value));
+        return Add(key, ToonValue.From(value));
     }
 
     /// <summary>Writes <c>key: value</c> with an integer value.</summary>
-    public ToonWriter Field(string key, long value) => Line(key, value.ToString(CultureInfo.InvariantCulture));
+    public ToonWriter Field(string key, long value) => Add(key, ToonValue.From(value));
 
     /// <summary>Writes <c>key: true</c> or <c>key: false</c>.</summary>
-    public ToonWriter Field(string key, bool value) => Line(key, value ? "true" : "false");
+    public ToonWriter Field(string key, bool value) => Add(key, ToonValue.From(value));
+
+    /// <summary>(005) Writes any TOON value under <paramref name="key"/>; the encoder picks its form.</summary>
+    public ToonWriter Field(string key, ToonValue value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return Add(key, value);
+    }
 
     /// <summary>
     /// Writes a tabular array <c>name[N]{f1,f2}:</c> with one indented row per item, or
@@ -79,199 +90,70 @@ public sealed class ToonWriter
     {
         ArgumentNullException.ThrowIfNull(fields);
         ArgumentNullException.ThrowIfNull(rows);
-        var encodedName = EncodeKey(name);
-        if (rows.Count == 0)
+        ValidateKey(name);
+        var array = new ToonArray();
+        if (rows.Count > 0)
         {
-            _sb.Append(encodedName).Append(": []\n");
-            return this;
-        }
-
-        if (fields.Count == 0)
-        {
-            throw new ArgumentException("A non-empty table needs at least one field.", nameof(fields));
-        }
-
-        _sb.Append(encodedName)
-            .Append('[').Append(rows.Count.ToString(CultureInfo.InvariantCulture)).Append("]{");
-        for (var i = 0; i < fields.Count; i++)
-        {
-            if (i > 0)
+            if (fields.Count == 0)
             {
-                _sb.Append(',');
+                throw new ArgumentException("A non-empty table needs at least one field.", nameof(fields));
             }
 
-            _sb.Append(EncodeKey(fields[i]));
-        }
-
-        _sb.Append("}:\n");
-        foreach (var row in rows)
-        {
-            ArgumentNullException.ThrowIfNull(row, nameof(rows));
-            if (row.Count != fields.Count)
+            foreach (var field in fields)
             {
-                throw new ArgumentException(
-                    $"Row has {row.Count.ToString(CultureInfo.InvariantCulture)} cells; expected {fields.Count.ToString(CultureInfo.InvariantCulture)}.",
-                    nameof(rows));
+                ValidateKey(field);
             }
 
-            _sb.Append("  ");
-            for (var i = 0; i < row.Count; i++)
+            foreach (var row in rows)
             {
-                if (i > 0)
+                ArgumentNullException.ThrowIfNull(row, nameof(rows));
+                if (row.Count != fields.Count)
                 {
-                    _sb.Append(',');
+                    throw new ArgumentException(
+                        $"Row has {row.Count.ToString(CultureInfo.InvariantCulture)} cells; expected {fields.Count.ToString(CultureInfo.InvariantCulture)}.",
+                        nameof(rows));
                 }
 
-                _sb.Append(row[i].Encode());
-            }
+                var item = new ToonObject();
+                for (var i = 0; i < row.Count; i++)
+                {
+                    item.Add(fields[i], row[i].ToValue());
+                }
 
-            _sb.Append('\n');
+                array.Add(item);
+            }
         }
 
+        _root.Add(name, array);
         return this;
     }
 
-    /// <summary>Returns the document written so far.</summary>
-    public override string ToString() => _sb.ToString();
+    /// <summary>Returns the document written so far followed by one LF; empty when nothing was written.</summary>
+    public override string ToString() => _root.Fields.Count == 0 ? string.Empty : ToonEncoder.Encode(_root) + "\n";
 
-    private ToonWriter Line(string key, string encodedValue)
+    private ToonWriter Add(string key, ToonValue value)
     {
-        _sb.Append(EncodeKey(key)).Append(": ").Append(encodedValue).Append('\n');
+        ValidateKey(key);
+        _root.Add(key, value);
         return this;
     }
 
-    /// <summary>Keys are fixed identifiers in arv; reject anything that would need quoting.</summary>
-    private static string EncodeKey(string key)
+    /// <summary>Keys are fixed identifiers in arv: only bare TOON keys (§7.3) are accepted.</summary>
+    private static void ValidateKey(string key)
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
+        var valid = char.IsAsciiLetter(key[0]) || key[0] == '_';
         foreach (var c in key)
         {
-            if (!(char.IsAsciiLetterOrDigit(c) || c == '_' || c == '.'))
-            {
-                throw new ArgumentException($"Unsupported TOON key '{key}'.", nameof(key));
-            }
+            valid &= char.IsAsciiLetterOrDigit(c) || c == '_' || c == '.';
         }
 
-        return key;
+        if (!valid)
+        {
+            throw new ArgumentException($"Unsupported TOON key '{key}'.", nameof(key));
+        }
     }
 
-    /// <summary>Encodes a string value: bare when safe (§7.2), otherwise quoted and escaped (§7.1).</summary>
-    internal static string EncodeString(string value) => NeedsQuotes(value) ? Quote(value) : value;
-
-    private static bool NeedsQuotes(string value)
-    {
-        if (value.Length == 0)
-        {
-            return true;
-        }
-
-        if (IsSpaceOrTab(value[0]) || IsSpaceOrTab(value[^1]))
-        {
-            return true;
-        }
-
-        if (value is "true" or "false" or "null")
-        {
-            return true;
-        }
-
-        if (value[0] is '-' or '#')
-        {
-            return true;
-        }
-
-        foreach (var c in value)
-        {
-            if (c is ':' or '"' or '\\' or '[' or ']' or '{' or '}' or ',' || c < 0x20)
-            {
-                return true;
-            }
-        }
-
-        return LooksNumeric(value);
-    }
-
-    private static bool IsSpaceOrTab(char c) => c is ' ' or '\t';
-
-    /// <summary>Matches <c>^[+-]?[0-9]+(\.[0-9]+)?(e[+-]?[0-9]+)?$</c>, case-insensitive.</summary>
-    private static bool LooksNumeric(string s)
-    {
-        var i = 0;
-        if (s[i] is '+' or '-')
-        {
-            i++;
-        }
-
-        if (!Digits(s, ref i))
-        {
-            return false;
-        }
-
-        if (i < s.Length && s[i] == '.')
-        {
-            i++;
-            if (!Digits(s, ref i))
-            {
-                return false;
-            }
-        }
-
-        if (i < s.Length && s[i] is 'e' or 'E')
-        {
-            i++;
-            if (i < s.Length && s[i] is '+' or '-')
-            {
-                i++;
-            }
-
-            if (!Digits(s, ref i))
-            {
-                return false;
-            }
-        }
-
-        return i == s.Length;
-    }
-
-    private static bool Digits(string s, ref int i)
-    {
-        var start = i;
-        while (i < s.Length && char.IsAsciiDigit(s[i]))
-        {
-            i++;
-        }
-
-        return i > start;
-    }
-
-    private static string Quote(string value)
-    {
-        var sb = new StringBuilder(value.Length + 2);
-        sb.Append('"');
-        foreach (var c in value)
-        {
-            switch (c)
-            {
-                case '\\': sb.Append("\\\\"); break;
-                case '"': sb.Append("\\\""); break;
-                case '\n': sb.Append("\\n"); break;
-                case '\r': sb.Append("\\r"); break;
-                case '\t': sb.Append("\\t"); break;
-                default:
-                    if (c < 0x20)
-                    {
-                        sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
-                    }
-                    else
-                    {
-                        sb.Append(c);
-                    }
-
-                    break;
-            }
-        }
-
-        sb.Append('"');
-        return sb.ToString();
-    }
+    /// <summary>Encodes a string value in a comma-delimited document (§7.2/§7.1).</summary>
+    internal static string EncodeString(string value) => ToonEncoder.EncodeString(value, ',', isRoot: false);
 }

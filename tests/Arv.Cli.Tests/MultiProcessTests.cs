@@ -91,7 +91,7 @@ public sealed class MultiProcessTests
         var created = results.Where(r => !Lf(r.Stdout).Contains("\nunchanged: true\n", StringComparison.Ordinal)).ToArray();
         Assert.HasCount(1, created, string.Join("\n---\n", results.Select(r => r.Stdout)));
         Assert.AreEqual(
-            "review: r_1\nround: 1\nfiles: 2\nnext: \"Wait for the human verdict, then run arv show r_1.\"\n",
+            "review: r_1\nround: 1\nfiles: 2\nnext: Run arv wait r_1 to block until the human verdict.\n",
             Lf(created[0].Stdout));
 
         using var opened = new OpenedService(repo);

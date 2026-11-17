@@ -104,6 +104,7 @@ public sealed class ReviewService
     // Зміни
     public ThreadView CreateThread(NewThread request);   // NewThread(ReviewId, Round, File, Side, LineStart, LineEnd, Type, Body, Author)
     public Comment AddComment(ThreadId thread, Author author, string body);
+    public ReplyResult Reply(ThreadId thread, Author author, string body, bool resolve); // (005) коментар + resolved в одній транзакції
     public void SetThreadStatus(ThreadId thread, ThreadStatus status);
     public void SetLesson(ThreadId thread, bool isLesson);
     public void SetVerdict(ReviewId id, int round, Verdict verdict, string? note);
@@ -111,6 +112,16 @@ public sealed class ReviewService
 }
 
 public sealed record SubmitResult(ReviewId Review, int Round, int FilesChanged, bool Unchanged, bool CreatedReview);
+public sealed record ReplyResult(ReviewId Review, ThreadStatus ThreadStatus, Comment Comment); // (005)
+
+// (003) додаткові операції читання й виявлення змін, specs/003-daemon-api/contracts/core-api-additions.md
+public sealed record ReviewSummary(Review Review, Round LatestRound, int OpenThreads);
+// ReviewService.List(): IReadOnlyList<ReviewSummary> — усі рев'ю, id спадно, одна read-транзакція
+// ReviewService.GetThread(ThreadId): ThreadView — NotFound, якщо треда немає
+public enum StoreChangeKind { ReviewStatus, RoundCreated, VerdictChanged, ThreadUpdated, CommentCreated }
+public sealed record StoreChange(StoreChangeKind Kind, ReviewId Review, int? Round, ThreadId? Thread, long? Comment,
+    ReviewStatus? ReviewStatus, Verdict? Verdict, ThreadStatus? ThreadStatus, bool? IsLesson);
+public sealed class StoreChangeFeed : IDisposable { StoreChangeFeed(ArvStore store); IReadOnlyList<StoreChange> Poll(); }
 
 public enum ReviewErrorKind { NotFound, Invalid, Conflict }
 public sealed class ReviewException : ArvException { public ReviewErrorKind Kind { get; } }
@@ -135,3 +146,6 @@ public sealed class ReviewException : ArvException { public ReviewErrorKind Kind
 - `TimeProvider` використовується для `created_at` через `UtcTimestamp` (формат 001).
 - Відкриття сховища, міграції й `.arv/` лишаються в 001 (`ArvStore`). `ArvStore` отримує
   `public string StoreKey { get; }` (OQ-5).
+- (005) `Reply` — для `arv reply [--fixed]`: перевірки й порядок помилок як у `AddComment`; з
+  `resolve` тред стає `resolved` у тій самій транзакції; `ThreadStatus` у результаті — статус після
+  операції (specs/005-agent-cli research R-REPLY-1).

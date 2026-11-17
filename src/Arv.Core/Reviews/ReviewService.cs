@@ -81,6 +81,29 @@ public sealed class ReviewService
         return LoadState(connection, review);
     }
 
+    /// <summary>
+    /// Every review of the store by descending id, each with its latest round and its count of
+    /// <c>open</c> threads (contracts/core-api-additions.md §1). One read transaction, one query, no git.
+    /// An empty store gives an empty list.
+    /// </summary>
+    public IReadOnlyList<ReviewSummary> List()
+    {
+        using var connection = store.OpenConnection();
+        return InReadTransaction(connection, () => ReviewRepository.ListReviewSummaries(connection));
+    }
+
+    /// <summary>
+    /// Thread <paramref name="id"/> with its comments by id, as in <see cref="ReviewState.Threads"/>.
+    /// One read transaction, no git.
+    /// </summary>
+    /// <exception cref="ReviewException">NotFound: no such thread.</exception>
+    public ThreadView GetThread(ThreadId id)
+    {
+        using var connection = store.OpenConnection();
+        return InReadTransaction(connection, () => ReviewRepository.FindThreadView(connection, id))
+            ?? throw new ReviewException(ReviewErrorKind.NotFound, $"thread {id.Format()} not found.");
+    }
+
     // ---- diff (FR-019…FR-023) --------------------------------------------------------------
 
     /// <summary>
@@ -207,6 +230,40 @@ public sealed class ReviewService
             var now = UtcTimestamp.Format(time.GetUtcNow());
             var id = ReviewRepository.InsertComment(connection, thread, latest.Id, author, body, now);
             return new Comment(id, thread, latest.Number, author, body, now);
+        });
+
+    /// <summary>
+    /// Adds a comment to <paramref name="thread"/> like <see cref="AddComment"/> and, when
+    /// <paramref name="resolve"/> is set, marks the thread <c>resolved</c> in the same transaction
+    /// (research R-REPLY-1). Without <paramref name="resolve"/> the status is left as it is.
+    /// </summary>
+    /// <returns>The review, the thread status after the operation and the new comment.</returns>
+    /// <exception cref="ReviewException">NotFound: no such thread. Conflict: its review is closed. Invalid: empty body or bad author.</exception>
+    public ReplyResult Reply(ThreadId thread, Author author, string body, bool resolve) =>
+        InThreadTransaction(thread, (connection, review) =>
+        {
+            // Same order and messages as AddComment: NotFound, then Conflict, then Invalid.
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                throw new ReviewException(ReviewErrorKind.Invalid, "comment body must not be empty.");
+            }
+
+            if (!IsDefined(author))
+            {
+                throw new ReviewException(ReviewErrorKind.Invalid, "author must be 'human' or 'agent'.");
+            }
+
+            var latest = LatestRoundKey(connection, review);
+            var now = UtcTimestamp.Format(time.GetUtcNow());
+            var id = ReviewRepository.InsertComment(connection, thread, latest.Id, author, body, now);
+            if (resolve)
+            {
+                ReviewRepository.UpdateThreadStatus(connection, thread, ThreadStatus.Resolved);
+            }
+
+            var status = ReviewRepository.FindThreadStatus(connection, thread)
+                ?? throw new ArvException($"corrupted data: thread {thread.Format()} disappeared during a reply");
+            return new ReplyResult(review, status, new Comment(id, thread, latest.Number, author, body, now));
         });
 
     /// <summary>Sets the thread status; both directions are allowed, an unchanged value is a no-op write (FR-029).</summary>
@@ -452,6 +509,23 @@ public sealed class ReviewService
         new(ReviewErrorKind.NotFound, $"round {round.ToString(CultureInfo.InvariantCulture)} of review {id.Format()} not found.");
 
     // ---- read internals --------------------------------------------------------------------
+
+    /// <summary>Runs the reads of <paramref name="read"/> in one deferred transaction, so they see one state of the database.</summary>
+    private static T InReadTransaction<T>(SqliteConnection connection, Func<T> read)
+    {
+        ReviewRepository.BeginRead(connection);
+        try
+        {
+            var result = read();
+            ReviewRepository.Commit(connection);
+            return result;
+        }
+        catch
+        {
+            ReviewRepository.RollbackQuietly(connection);
+            throw;
+        }
+    }
 
     private static ReviewState LoadState(SqliteConnection connection, Review review) =>
         new(review, ReviewRepository.ListRounds(connection, review.Id), ReviewRepository.ListThreadViews(connection, review.Id));
