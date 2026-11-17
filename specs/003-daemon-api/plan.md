@@ -29,7 +29,7 @@
 OQ-1…OQ-4 закрито 2026-11-17 (рекомендовані варіанти), див. [spec.md](spec.md#clarifications);
 перенесено в `docs/plan.md` §2, §4.4, §9.
 
-Уточнення в межах рішень, винесені на контрольну точку 2:
+Уточнення в межах рішень; власник затвердив їх на контрольній точці 2 (2026-11-17):
 
 | № | Що | Чому |
 |---|---|---|
@@ -137,7 +137,8 @@ src/Arv.Cli/
     │   ├── ApiErrors.cs             # тіло помилки, відображення винятків
     │   ├── ApiRequests.cs           # читання тіла, суворий розбір, id з шляху
     │   ├── RequestGuards.cs         # Host, Origin, Content-Type
-    │   └── ReviewEndpoints.cs       # маршрути §4.4
+    │   ├── ReviewReadEndpoints.cs   # GET-маршрути §4.4
+    │   └── ReviewWriteEndpoints.cs  # POST/PATCH-маршрути §4.4
     ├── Events/
     │   ├── EventHub.cs              # цикл опитування StoreChangeFeed, підписники, ping
     │   └── EventStream.cs           # GET /api/events, формат кадрів
