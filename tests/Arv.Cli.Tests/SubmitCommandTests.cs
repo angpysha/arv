@@ -14,7 +14,7 @@ public sealed class SubmitCommandTests
         "review: r_1\n"
         + "round: 1\n"
         + "files: 1\n"
-        + "next: \"Wait for the human verdict, then run arv show r_1.\"\n";
+        + "next: Run arv wait r_1 to block until the human verdict.\n";
 
     /// <summary>A repo with an initial commit on <c>main</c>, switched to <c>feature</c>, with one changed file.</summary>
     private static TempGitRepo FeatureRepo()
@@ -86,7 +86,7 @@ public sealed class SubmitCommandTests
 
         Assert.AreEqual(0, result.ExitCode, result.Stderr);
         Assert.AreEqual(
-            "review: r_1\nround: 2\nfiles: 2\nnext: \"Wait for the human verdict, then run arv show r_1.\"\n",
+            "review: r_1\nround: 2\nfiles: 2\nnext: Run arv wait r_1 to block until the human verdict.\n",
             result.Stdout);
     }
 
@@ -100,7 +100,7 @@ public sealed class SubmitCommandTests
 
         Assert.AreEqual(0, first.ExitCode, first.Stderr);
         Assert.AreEqual(
-            "{\"review\":\"r_1\",\"round\":1,\"files\":1,\"unchanged\":false,\"next\":\"Wait for the human verdict, then run arv show r_1.\"}\n",
+            "{\"review\":\"r_1\",\"round\":1,\"files\":1,\"unchanged\":false,\"next\":\"Run arv wait r_1 to block until the human verdict.\"}\n",
             first.Stdout);
 
         Assert.AreEqual(0, again.ExitCode, again.Stderr);
@@ -148,10 +148,10 @@ public sealed class SubmitCommandTests
         var unchanged = new SubmitResult(new ReviewId(12), 2, 3, Unchanged: true, CreatedReview: false);
 
         Assert.AreEqual(
-            "Submitted r_12 round 2: 3 files changed against main.\nNext: Wait for the human verdict, then run arv show r_12.\n",
+            "Submitted r_12 round 2: 3 files changed against main.\nNext: Run arv wait r_12 to block until the human verdict.\n",
             SubmitOutput.Human(round2, "main"));
         Assert.AreEqual(
-            "Submitted r_12 round 1: 1 file changed against develop.\nNext: Wait for the human verdict, then run arv show r_12.\n",
+            "Submitted r_12 round 1: 1 file changed against develop.\nNext: Run arv wait r_12 to block until the human verdict.\n",
             SubmitOutput.Human(one, "develop"));
         Assert.AreEqual(
             "No changes since round 2 of r_12.\nNext: No changes since round 2. Edit files before submitting again.\n",

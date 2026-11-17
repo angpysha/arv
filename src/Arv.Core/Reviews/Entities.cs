@@ -68,3 +68,9 @@ public sealed record NewThread(
 
 /// <summary>Result of <c>ReviewService.Submit</c>.</summary>
 public sealed record SubmitResult(ReviewId Review, int Round, int FilesChanged, bool Unchanged, bool CreatedReview);
+
+/// <summary>
+/// Result of <c>ReviewService.Reply</c>: the thread's review, the thread status after the operation
+/// and the added comment (research R-REPLY-1).
+/// </summary>
+public sealed record ReplyResult(ReviewId Review, ThreadStatus ThreadStatus, Comment Comment);

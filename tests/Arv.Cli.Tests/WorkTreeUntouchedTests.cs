@@ -8,7 +8,7 @@ namespace Arv.Cli.Tests;
 /// <summary>
 /// FR-025, SC-007 (001): opening the store never changes the user's work tree, index or refs.
 /// SC-004 (002): <c>submit</c>, a repeated <c>submit</c> and <c>show</c> leave the work tree, index,
-/// HEAD and refs outside <c>refs/arv/</c> as they were.
+/// HEAD and refs outside <c>refs/arv/</c> as they were. 005: so do <c>wait</c> and <c>reply</c>.
 /// </summary>
 [TestClass]
 public sealed class WorkTreeUntouchedTests
@@ -136,5 +136,31 @@ public sealed class WorkTreeUntouchedTests
         Assert.AreEqual(1, show.ExitCode, show.Stderr);
         AssertSnapshotUnchanged(repo, before, "show without a review");
         Assert.IsEmpty(SnapshotRefs(repo));
+    }
+
+    [TestMethod]
+    public void WaitAndReply_LeaveWorkTreeIndexHeadAndRefsUnchanged()
+    {
+        using var repo = MixedStateRepo();
+        Assert.AreEqual(0, RunArv(repo, "submit", "-m", "first").ExitCode);
+        using (var s = new OpenedService(repo))
+        {
+            s.Service.CreateThread(new Arv.Core.Reviews.NewThread(
+                new Arv.Core.Reviews.ReviewId(1), 1, "dir/sub/new.txt", Arv.Core.Reviews.Side.New, 1, 1,
+                Arv.Core.Reviews.ThreadType.Nit, "Rename it", Arv.Core.Reviews.Author.Human));
+        }
+
+        var before = State(repo);
+        var refs = SnapshotRefs(repo);
+
+        var wait = RunArv(repo, "wait", "--timeout", "0");
+        Assert.AreEqual(3, wait.ExitCode, wait.Stderr);
+        AssertSnapshotUnchanged(repo, before, "wait --timeout 0");
+
+        var reply = RunArv(repo, "reply", "t1", "-m", "Renamed", "--fixed");
+        Assert.AreEqual(0, reply.ExitCode, reply.Stderr);
+        AssertSnapshotUnchanged(repo, before, "reply --fixed");
+
+        CollectionAssert.AreEqual(refs, SnapshotRefs(repo));
     }
 }

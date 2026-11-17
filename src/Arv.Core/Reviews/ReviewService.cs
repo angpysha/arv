@@ -209,6 +209,40 @@ public sealed class ReviewService
             return new Comment(id, thread, latest.Number, author, body, now);
         });
 
+    /// <summary>
+    /// Adds a comment to <paramref name="thread"/> like <see cref="AddComment"/> and, when
+    /// <paramref name="resolve"/> is set, marks the thread <c>resolved</c> in the same transaction
+    /// (research R-REPLY-1). Without <paramref name="resolve"/> the status is left as it is.
+    /// </summary>
+    /// <returns>The review, the thread status after the operation and the new comment.</returns>
+    /// <exception cref="ReviewException">NotFound: no such thread. Conflict: its review is closed. Invalid: empty body or bad author.</exception>
+    public ReplyResult Reply(ThreadId thread, Author author, string body, bool resolve) =>
+        InThreadTransaction(thread, (connection, review) =>
+        {
+            // Same order and messages as AddComment: NotFound, then Conflict, then Invalid.
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                throw new ReviewException(ReviewErrorKind.Invalid, "comment body must not be empty.");
+            }
+
+            if (!IsDefined(author))
+            {
+                throw new ReviewException(ReviewErrorKind.Invalid, "author must be 'human' or 'agent'.");
+            }
+
+            var latest = LatestRoundKey(connection, review);
+            var now = UtcTimestamp.Format(time.GetUtcNow());
+            var id = ReviewRepository.InsertComment(connection, thread, latest.Id, author, body, now);
+            if (resolve)
+            {
+                ReviewRepository.UpdateThreadStatus(connection, thread, ThreadStatus.Resolved);
+            }
+
+            var status = ReviewRepository.FindThreadStatus(connection, thread)
+                ?? throw new ArvException($"corrupted data: thread {thread.Format()} disappeared during a reply");
+            return new ReplyResult(review, status, new Comment(id, thread, latest.Number, author, body, now));
+        });
+
     /// <summary>Sets the thread status; both directions are allowed, an unchanged value is a no-op write (FR-029).</summary>
     /// <exception cref="ReviewException">NotFound: no such thread. Conflict: its review is closed. Invalid: bad status.</exception>
     public void SetThreadStatus(ThreadId thread, ThreadStatus status) =>

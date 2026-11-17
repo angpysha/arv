@@ -15,7 +15,7 @@ namespace Arv.Cli.Tests;
 public sealed class ShowCommandTests
 {
     private const string Ts = "2026-01-02T03:04:05.678Z";
-    private const string PendingNext = "next: \"Wait for the human verdict, then run arv show r_1.\"\n";
+    private const string PendingNext = "next: Run arv wait r_1 to block until the human verdict.\n";
 
     // ---- setup -----------------------------------------------------------------------------
 
@@ -124,7 +124,7 @@ public sealed class ShowCommandTests
             + "threads[2]{id,type,file,lines,status,body}:\n"
             + "  t3,blocking,src/Auth/TokenService.cs,41-48,open,\"Null check missing, see line 41\"\n"
             + "  t5,nit,src/Api/Program.cs,12,open,Rename var\n"
-            + "next: \"Fix the open threads, then run arv submit -m <summary>.\"\n",
+            + "next: \"Fix each open thread, answer it with arv reply <thread> -m <text> --fixed, then run arv submit -m <summary>.\"\n",
             result.Stdout);
     }
 
@@ -176,7 +176,7 @@ public sealed class ShowCommandTests
             "{\"review\":\"r_1\",\"round\":1,\"verdict\":\"changes_requested\",\"summary\":\"Обробка токена\","
             + "\"threads\":[{\"id\":\"t3\",\"type\":\"blocking\",\"file\":\"src/Auth/TokenService.cs\",\"lines\":\"41-48\",\"status\":\"open\",\"body\":\"Перевір null, рядок 41\"},"
             + "{\"id\":\"t5\",\"type\":\"nit\",\"file\":\"src/Api/Program.cs\",\"lines\":\"12\",\"status\":\"open\",\"body\":\"Rename \\\"var\\\"\\nplease\"}],"
-            + "\"next\":\"Fix the open threads, then run arv submit -m <summary>.\"}\n",
+            + "\"next\":\"Fix each open thread, answer it with arv reply <thread> -m <text> --fixed, then run arv submit -m <summary>.\"}\n",
             result.Stdout);
         Assert.IsFalse(result.Stdout.Contains("\\u", StringComparison.Ordinal));
 
@@ -211,7 +211,7 @@ public sealed class ShowCommandTests
         Assert.AreEqual(0, result.ExitCode, result.Stderr);
         Assert.AreEqual(
             "{\"review\":\"r_1\",\"round\":1,\"verdict\":\"pending\",\"summary\":\"first round\",\"threads\":[],"
-            + "\"next\":\"Wait for the human verdict, then run arv show r_1.\"}\n",
+            + "\"next\":\"Run arv wait r_1 to block until the human verdict.\"}\n",
             result.Stdout);
         using var doc = JsonDocument.Parse(result.Stdout);
         Assert.AreEqual(JsonValueKind.Array, doc.RootElement.GetProperty("threads").ValueKind);
@@ -238,7 +238,7 @@ public sealed class ShowCommandTests
             + "Open threads (2):\n"
             + "  t3 blocking src/Auth/TokenService.cs:41-48  Null check missing, see line 41\n"
             + "  t5 nit      src/Api/Program.cs:12  Rename var\n"
-            + "Next: Fix the open threads, then run arv submit -m <summary>.\n",
+            + "Next: Fix each open thread, answer it with arv reply <thread> -m <text> --fixed, then run arv submit -m <summary>.\n",
             @out);
     }
 
@@ -252,16 +252,96 @@ public sealed class ShowCommandTests
 
         Assert.AreEqual(0, code, err);
         Assert.AreEqual(
-            "r_1 round 1: pending\nSummary: first round\nOpen threads: none\nNext: Wait for the human verdict, then run arv show r_1.\n",
+            "r_1 round 1: pending\nSummary: first round\nOpen threads: none\nNext: Run arv wait r_1 to block until the human verdict.\n",
+            @out);
+    }
+
+    // ---- verdict note (005, OQ-7) ----------------------------------------------------------
+
+    private static void SetNote(TempGitRepo repo, long review, string? note) =>
+        Exec(repo, "UPDATE round SET verdict_note = $p0 WHERE review_id = $p1 AND number = (SELECT max(number) FROM round WHERE review_id = $p1)", (object?)note ?? DBNull.Value, review);
+
+    [TestMethod]
+    public void Show_Toon_PrintsNoteAfterVerdict_AndNoteNextWithoutThreads()
+    {
+        using var repo = FeatureRepo();
+        var id = Submit(repo, "first round");
+        SetVerdict(repo, id.Value, "changes_requested");
+        SetNote(repo, id.Value, "Split the service, it does too much");
+
+        var result = Arv(repo, "show");
+
+        Assert.AreEqual(2, result.ExitCode, result.Stderr);
+        Assert.AreEqual(
+            "review: r_1\nround: 1\nverdict: changes_requested\n"
+            + "note: \"Split the service, it does too much\"\n"
+            + "summary: first round\nthreads: []\n"
+            + "next: \"Address the verdict note, then run arv submit -m <summary>.\"\n",
+            result.Stdout);
+    }
+
+    [TestMethod]
+    public void Show_Json_HasNoteOnlyWhenPresent()
+    {
+        using var repo = FeatureRepo();
+        var id = Submit(repo, "first round");
+        SetVerdict(repo, id.Value, "changes_requested");
+
+        using (var bare = JsonDocument.Parse(Arv(repo, "--format", "json", "show").Stdout))
+        {
+            Assert.IsFalse(bare.RootElement.TryGetProperty("note", out _));
+            Assert.AreEqual("Make the requested changes, then run arv submit -m <summary>.", bare.RootElement.GetProperty("next").GetString());
+        }
+
+        SetNote(repo, id.Value, "   ");
+        using (var blank = JsonDocument.Parse(Arv(repo, "--format", "json", "show").Stdout))
+        {
+            Assert.IsFalse(blank.RootElement.TryGetProperty("note", out _));
+        }
+
+        SetNote(repo, id.Value, "line one\nline two");
+        var result = Arv(repo, "--format", "json", "show");
+        StringAssert.Contains(result.Stdout, "\"verdict\":\"changes_requested\",\"note\":\"line one\\nline two\",\"summary\"");
+    }
+
+    [TestMethod]
+    public void Show_Toon_MultilineNoteIsEscaped_AndThreadsWinOverNoteInNext()
+    {
+        using var repo = FeatureRepo();
+        var id = Submit(repo, "first round");
+        Thread(repo, id.Value, 1, "nit", "a.txt", 1, 1, "open", "Typo");
+        SetVerdict(repo, id.Value, "changes_requested");
+        SetNote(repo, id.Value, "line one\nline two");
+
+        var result = Arv(repo, "show");
+
+        StringAssert.Contains(result.Stdout, "verdict: changes_requested\nnote: \"line one\\nline two\"\nsummary: first round\n");
+        StringAssert.EndsWith(result.Stdout, "next: \"Fix each open thread, answer it with arv reply <thread> -m <text> --fixed, then run arv submit -m <summary>.\"\n");
+    }
+
+    [TestMethod]
+    public void Show_InTerminal_PrintsFirstLineOfNote()
+    {
+        using var repo = FeatureRepo();
+        var id = Submit(repo, "first round");
+        SetVerdict(repo, id.Value, "changes_requested");
+        SetNote(repo, id.Value, "See the thread\r\nmore");
+
+        var (code, @out, err) = RunInTerminal(repo.Root, "show", "r_1");
+
+        Assert.AreEqual(2, code, err);
+        Assert.AreEqual(
+            "r_1 round 1: changes_requested\nNote: See the thread\nSummary: first round\nOpen threads: none\n"
+            + "Next: Address the verdict note, then run arv submit -m <summary>.\n",
             @out);
     }
 
     // ---- exit codes and next ---------------------------------------------------------------
 
     [TestMethod]
-    [DataRow("pending", 0, "Wait for the human verdict, then run arv show r_1.")]
+    [DataRow("pending", 0, "Run arv wait r_1 to block until the human verdict.")]
     [DataRow("approved", 0, "Approved. Commit without changing files.")]
-    [DataRow("changes_requested", 2, "Fix the open threads, then run arv submit -m <summary>.")]
+    [DataRow("changes_requested", 2, "Make the requested changes, then run arv submit -m <summary>.")]
     public void Show_ExitCodeAndNext_FollowLatestVerdict(string verdict, int expectedCode, string expectedNext)
     {
         using var repo = FeatureRepo();
@@ -462,7 +542,7 @@ public sealed class ShowCommandTests
             + "threads[2]{id,type,file,lines,status,body}:\n"
             + "  t3,blocking,src/Auth/TokenService.cs,41-48,open,\"Null check missing, see line 41\"\n"
             + "  t5,nit,src/Api/Program.cs,12,open,Rename var\n"
-            + "next: \"Fix the open threads, then run arv submit -m <summary>.\"\n",
+            + "next: \"Fix each open thread, answer it with arv reply <thread> -m <text> --fixed, then run arv submit -m <summary>.\"\n",
             ShowOutput.Toon(ContractState()));
     }
 
@@ -475,7 +555,7 @@ public sealed class ShowCommandTests
             + "Open threads (2):\n"
             + "  t3 blocking src/Auth/TokenService.cs:41-48  Null check missing, see line 41\n"
             + "  t5 nit      src/Api/Program.cs:12  Rename var\n"
-            + "Next: Fix the open threads, then run arv submit -m <summary>.\n",
+            + "Next: Fix each open thread, answer it with arv reply <thread> -m <text> --fixed, then run arv submit -m <summary>.\n",
             ShowOutput.Human(ContractState()));
     }
 
@@ -483,7 +563,7 @@ public sealed class ShowCommandTests
     public void ShowOutput_Json_MatchesContractExample()
     {
         Assert.AreEqual(
-            "{\"review\":\"r_12\",\"round\":2,\"verdict\":\"changes_requested\",\"summary\":\"Handle token refresh\",\"threads\":[{\"id\":\"t3\",\"type\":\"blocking\",\"file\":\"src/Auth/TokenService.cs\",\"lines\":\"41-48\",\"status\":\"open\",\"body\":\"Null check missing, see line 41\"},{\"id\":\"t5\",\"type\":\"nit\",\"file\":\"src/Api/Program.cs\",\"lines\":\"12\",\"status\":\"open\",\"body\":\"Rename var\"}],\"next\":\"Fix the open threads, then run arv submit -m <summary>.\"}\n",
+            "{\"review\":\"r_12\",\"round\":2,\"verdict\":\"changes_requested\",\"summary\":\"Handle token refresh\",\"threads\":[{\"id\":\"t3\",\"type\":\"blocking\",\"file\":\"src/Auth/TokenService.cs\",\"lines\":\"41-48\",\"status\":\"open\",\"body\":\"Null check missing, see line 41\"},{\"id\":\"t5\",\"type\":\"nit\",\"file\":\"src/Api/Program.cs\",\"lines\":\"12\",\"status\":\"open\",\"body\":\"Rename var\"}],\"next\":\"Fix each open thread, answer it with arv reply <thread> -m <text> --fixed, then run arv submit -m <summary>.\"}\n",
             ShowOutput.Json(ContractState()));
     }
 

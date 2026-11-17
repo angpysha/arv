@@ -25,14 +25,14 @@ description: "Task list for 005 agent-cli"
 ## Phase 1: Setup
 
 - [ ] T001 [P] Перенести фікстури TOON v4.4 (тег `v4.4.0`, коміт `d09c3d33`): 9 файлів `tests/fixtures/encode/*.json` → `tests/Arv.Cli.Tests/Toon/Fixtures/`, плюс `LICENSE` (MIT) і `README.md` з джерелом і комітом; додати їх у `tests/Arv.Cli.Tests/Arv.Cli.Tests.csproj` як `None` з `CopyToOutputDirectory=PreserveNewest` (R-TOON-4)
-- [ ] T002 [P] Додати `src/Arv.Cli/Output/ExitCodes.cs` (`Ok=0`, `Error=1`, `ChangesRequested=2`, `Timeout=3`); `ShowCommand.ExitChangesRequested` лишити, але через `ExitCodes.ChangesRequested`
+- [X] T002 [P] Додати `src/Arv.Cli/Output/ExitCodes.cs` (`Ok=0`, `Error=1`, `ChangesRequested=2`, `Timeout=3`); `ShowCommand.ExitChangesRequested` лишити, але через `ExitCodes.ChangesRequested`
 
 ## Phase 2: Foundational (блокує US1 і зміни виводу)
 
-- [ ] T003 Остаточні тексти `next` у `src/Arv.Cli/Output/NextHints.cs` за таблицею contracts/cli.md: `Pending(r)`, `ChangesRequested` (з тредами), `ChangesRequestedNote`, `ChangesRequestedBare`, `WaitTimeout(r)`, `ReplyRemaining`, `ReplyDone`; `Approved`, `Closed`, `Unchanged` без змін
-- [ ] T004 `src/Arv.Cli/Output/ShowOutput.cs`: поле `note` після `verdict` (TOON, JSON — лише непорожнє; Human — `Note: <перший рядок>` другим рядком); `Next(state)` з варіантами `changes_requested` за відкритими тредами і приміткою; перевантаження `Toon/Json/Human(state, string next)` для таймауту `wait` (FR-011, FR-021)
-- [ ] T005 Винести визначення рев'ю з `src/Arv.Cli/Commands/ShowCommand.cs` у новий `src/Arv.Cli/Commands/ReviewLookup.cs` (`Resolve(CommandContext, string? id, string commandName) → ReviewState`, тексти помилок 002 без змін); `ShowCommand` користується ним
-- [ ] T006 Оновити тести 002 під нові `next` і додати тести `note`: `tests/Arv.Cli.Tests/ShowCommandTests.cs`, `SubmitCommandTests.cs`, `MultiProcessTests.cs` (лише очікувані рядки `next`; інші очікування не чіпати); нові випадки: примітка є/немає, з комою/переносом рядка, `changes_requested` без тредів з приміткою і без
+- [X] T003 Остаточні тексти `next` у `src/Arv.Cli/Output/NextHints.cs` за таблицею contracts/cli.md: `Pending(r)`, `ChangesRequested` (з тредами), `ChangesRequestedNote`, `ChangesRequestedBare`, `WaitTimeout(r)`, `ReplyRemaining`, `ReplyDone`; `Approved`, `Closed`, `Unchanged` без змін
+- [X] T004 `src/Arv.Cli/Output/ShowOutput.cs`: поле `note` після `verdict` (TOON, JSON — лише непорожнє; Human — `Note: <перший рядок>` другим рядком); `Next(state)` з варіантами `changes_requested` за відкритими тредами і приміткою; перевантаження `Toon/Json/Human(state, string next)` для таймауту `wait` (FR-011, FR-021)
+- [X] T005 Винести визначення рев'ю з `src/Arv.Cli/Commands/ShowCommand.cs` у новий `src/Arv.Cli/Commands/ReviewLookup.cs` (`Resolve(CommandContext, string? id, string commandName) → ReviewState`, тексти помилок 002 без змін); `ShowCommand` користується ним
+- [X] T006 Оновити тести 002 під нові `next` і додати тести `note`: `tests/Arv.Cli.Tests/ShowCommandTests.cs`, `SubmitCommandTests.cs`, `MultiProcessTests.cs` (лише очікувані рядки `next`; інші очікування не чіпати); нові випадки: примітка є/немає, з комою/переносом рядка, `changes_requested` без тредів з приміткою і без
 
 **Checkpoint**: усі тести 002 зелені з новими текстами.
 
@@ -41,21 +41,21 @@ description: "Task list for 005 agent-cli"
 **Goal**: блокування до вердикту з виводом `show` (FR-007…FR-014).
 **Independent test**: окремий процес `wait` + вердикт з ядра → завершення ≤ 1 с, коди 0/2; таймаут → 3.
 
-- [ ] T007 [US1] `src/Arv.Cli/Waiting/VerdictWaiter.cs`: `Wait(ArvStore, ReviewService, ReviewId, TimeSpan timeout) → (ReviewState State, bool TimedOut)`; перший `Get`; окреме з'єднання з `PRAGMA data_version` кожні `PollInterval` (internal, типово 250 мс); `Get` при зміні і на дедлайні; дедлайн за `Stopwatch`; `SQLITE_BUSY`/`SQLITE_LOCKED` — пропуск циклу (R-WAIT-1…3); `wait` нічого не пише
-- [ ] T008 [US1] `src/Arv.Cli/Commands/WaitCommand.cs`: аргументи `[<id>] [--timeout N]`, `--help`; перевірка `--timeout` (0…86400, типово 90) до звернення до бази; `ReviewLookup`; Human — рядок у stderr перед очікуванням (крім `--timeout 0`); вивід через `ShowOutput` (таймаут — з `NextHints.WaitTimeout`); коди за contracts/cli.md
-- [ ] T009 [US1] Тести в процесі `tests/Arv.Cli.Tests/WaitCommandTests.cs`: вердикт уже є (approved → 0, changes_requested → 2, stdout == `show`), закрите рев'ю (як `show`), `--timeout 0` → 3 одразу, `--timeout 1` → 3 за 1–2 с, вердикт з іншого потоку під час очікування, новий раунд під час очікування (чекає далі), `--format json` == JSON `show`, помилки аргументів і id (тексти contracts/cli.md), `.arv/` не створюється при помилці аргументів, інше з'єднання тримає `BEGIN IMMEDIATE` під час очікування — `wait` не падає і прокидається після звільнення (FR-013)
-- [ ] T010 [P] [US1] Багатопроцесні тести `tests/Arv.Cli.Tests/WaitProcessTests.cs` через `ArvProcess`: процес `arv wait --timeout 20` + вердикт через `ReviewService.SetVerdict` з тесту → вихід ≤ 1 с після запису, коди 0 і 2, 5 повторів (SC-002); `wait --timeout 2` без вердикту → код 3 за 2–3 с (SC-003); процесорний час процесу `wait --timeout 5` (`Process.TotalProcessorTime`) < 5% від 5 с як груба перевірка SC-006 (ціль ≤ 1%, межа з запасом проти шуму старту процесу)
+- [X] T007 [US1] `src/Arv.Cli/Waiting/VerdictWaiter.cs`: `Wait(ArvStore, ReviewService, ReviewId, TimeSpan timeout) → (ReviewState State, bool TimedOut)`; перший `Get`; окреме з'єднання з `PRAGMA data_version` кожні `PollInterval` (internal, типово 250 мс); `Get` при зміні і на дедлайні; дедлайн за `Stopwatch`; `SQLITE_BUSY`/`SQLITE_LOCKED` — пропуск циклу (R-WAIT-1…3); `wait` нічого не пише
+- [X] T008 [US1] `src/Arv.Cli/Commands/WaitCommand.cs`: аргументи `[<id>] [--timeout N]`, `--help`; перевірка `--timeout` (0…86400, типово 90) до звернення до бази; `ReviewLookup`; Human — рядок у stderr перед очікуванням (крім `--timeout 0`); вивід через `ShowOutput` (таймаут — з `NextHints.WaitTimeout`); коди за contracts/cli.md
+- [X] T009 [US1] Тести в процесі `tests/Arv.Cli.Tests/WaitCommandTests.cs`: вердикт уже є (approved → 0, changes_requested → 2, stdout == `show`), закрите рев'ю (як `show`), `--timeout 0` → 3 одразу, `--timeout 1` → 3 за 1–2 с, вердикт з іншого потоку під час очікування, новий раунд під час очікування (чекає далі), `--format json` == JSON `show`, помилки аргументів і id (тексти contracts/cli.md), `.arv/` не створюється при помилці аргументів, інше з'єднання тримає `BEGIN IMMEDIATE` під час очікування — `wait` не падає і прокидається після звільнення (FR-013)
+- [X] T010 [P] [US1] Багатопроцесні тести `tests/Arv.Cli.Tests/WaitProcessTests.cs` через `ArvProcess`: процес `arv wait --timeout 20` + вердикт через `ReviewService.SetVerdict` з тесту → вихід ≤ 1 с після запису, коди 0 і 2, 5 повторів (SC-002); `wait --timeout 2` без вердикту → код 3 за 2–3 с (SC-003); процесорний час процесу `wait --timeout 5` (`Process.TotalProcessorTime`) < 5% від 5 с як груба перевірка SC-006 (ціль ≤ 1%, межа з запасом проти шуму старту процесу)
 
 ## Phase 4: User Story 2 — `arv reply` (P1)
 
 **Goal**: відповідь агента в треді, `--fixed` атомарно (FR-015…FR-018).
 **Independent test**: тред через ядро → `arv reply t<n> -m … [--fixed]` → коментар `agent`, статус, вивід.
 
-- [ ] T011 [US2] Ядро: `ReplyResult` у кінці `src/Arv.Core/Reviews/Entities.cs`; `ReviewService.Reply(ThreadId, Author, string body, bool resolve)` одразу після `AddComment` у `src/Arv.Core/Reviews/ReviewService.cs` через `InThreadTransaction` (перевірки як у `AddComment`; `UpdateThreadStatus(Resolved)` за `resolve`) (R-REPLY-1)
-- [ ] T012 [US2] `tests/Arv.Core.Tests/ReviewServiceReplyTests.cs`: коментар + resolved в одній транзакції; без `resolve` статус не змінюється; `resolved` лишається `resolved`; NotFound/Conflict(закрите)/Invalid(порожнє тіло) — нічого не записано; коментар прив'язаний до останнього раунду
-- [ ] T013 [US2] `src/Arv.Cli/Output/ReplyOutput.cs` (TOON/JSON/Human за contracts/cli.md, `next` за `open`) і `src/Arv.Cli/Commands/ReplyCommand.cs` (`<thread> -m|--message <text> [--fixed]`, `--help`, перевірки до звернення до бази, `ReviewService.Reply` + `Get` для `open`)
-- [ ] T014 [US2] `tests/Arv.Cli.Tests/ReplyCommandTests.cs`: успіх з/без `--fixed` (TOON, JSON, Human), `open` і обидва `next`, багаторядковий текст зберігається як є, усі помилки з contracts/cli.md (код 1, stdout порожній, база без змін), `show` після `--fixed` не показує тред; `reply` у процесі `arv` завершується < 300 мс після прогріву (SC-006, медіана з 5)
-- [ ] T015 Додати `new ReplyCommand(),` і `new WaitCommand(),` у `src/Arv.Cli/Commands/CommandRegistry.cs` (алфавітний порядок); перевірити `arv --help` (тест у `tests/Arv.Cli.Tests/VersionAndHelpTests.cs`, якщо там перелічено команди)
+- [X] T011 [US2] Ядро: `ReplyResult` у кінці `src/Arv.Core/Reviews/Entities.cs`; `ReviewService.Reply(ThreadId, Author, string body, bool resolve)` одразу після `AddComment` у `src/Arv.Core/Reviews/ReviewService.cs` через `InThreadTransaction` (перевірки як у `AddComment`; `UpdateThreadStatus(Resolved)` за `resolve`) (R-REPLY-1)
+- [X] T012 [US2] `tests/Arv.Core.Tests/ReviewServiceReplyTests.cs`: коментар + resolved в одній транзакції; без `resolve` статус не змінюється; `resolved` лишається `resolved`; NotFound/Conflict(закрите)/Invalid(порожнє тіло) — нічого не записано; коментар прив'язаний до останнього раунду
+- [X] T013 [US2] `src/Arv.Cli/Output/ReplyOutput.cs` (TOON/JSON/Human за contracts/cli.md, `next` за `open`) і `src/Arv.Cli/Commands/ReplyCommand.cs` (`<thread> -m|--message <text> [--fixed]`, `--help`, перевірки до звернення до бази, `ReviewService.Reply` + `Get` для `open`)
+- [X] T014 [US2] `tests/Arv.Cli.Tests/ReplyCommandTests.cs`: успіх з/без `--fixed` (TOON, JSON, Human), `open` і обидва `next`, багаторядковий текст зберігається як є, усі помилки з contracts/cli.md (код 1, stdout порожній, база без змін), `show` після `--fixed` не показує тред; `reply` у процесі `arv` завершується < 300 мс після прогріву (SC-006, медіана з 5)
+- [X] T015 Додати `new ReplyCommand(),` і `new WaitCommand(),` у `src/Arv.Cli/Commands/CommandRegistry.cs` (алфавітний порядок); перевірити `arv --help` (тест у `tests/Arv.Cli.Tests/VersionAndHelpTests.cs`, якщо там перелічено команди)
 
 ## Phase 5: User Story 3 — повний TOON-енкодер (P1)
 
@@ -69,9 +69,9 @@ description: "Task list for 005 agent-cli"
 
 ## Phase 6: Polish
 
-- [ ] T020 [P] `tests/Arv.Cli.Tests/AgentLoopTests.cs` (SC-007): `submit` → тред людини і `changes_requested` (ядро) → `wait` (2) → `reply --fixed` → `submit` → `approved` → `wait` (0), через процес `arv`
-- [ ] T021 [P] `tests/Arv.Cli.Tests/WorkTreeUntouchedTests.cs`: + `wait --timeout 0` і `reply` не змінюють робоче дерево, індекс, HEAD і refs (SC-004 002)
-- [ ] T022 [P] Документація спільних контрактів: `specs/002-review-core/contracts/core-api.md` (+ `Reply`, `ReplyResult`, позначка 005), `specs/002-review-core/contracts/cli.md` (позначка: остаточні `next` і `note` — у 005 contracts/cli.md)
+- [X] T020 [P] `tests/Arv.Cli.Tests/AgentLoopTests.cs` (SC-007): `submit` → тред людини і `changes_requested` (ядро) → `wait` (2) → `reply --fixed` → `submit` → `approved` → `wait` (0), через процес `arv`
+- [X] T021 [P] `tests/Arv.Cli.Tests/WorkTreeUntouchedTests.cs`: + `wait --timeout 0` і `reply` не змінюють робоче дерево, індекс, HEAD і refs (SC-004 002)
+- [X] T022 [P] Документація спільних контрактів: `specs/002-review-core/contracts/core-api.md` (+ `Reply`, `ReplyResult`, позначка 005), `specs/002-review-core/contracts/cli.md` (позначка: остаточні `next` і `note` — у 005 contracts/cli.md)
 - [ ] T023 Повний прогін: `dotnet test -p:ArvSkipWeb=true`, `ARV_PUBLISH_TEST=1 dotnet test -p:ArvSkipWeb=true`, `dotnet publish src/Arv.Cli -c Release -r osx-arm64` з підрахунком `IL[0-9]{4}` = 0
 - [ ] T024 Пройти quickstart.md §3 на AOT-бінарнику і заповнити «Фактичні результати»; нотатка `005-progress.md` у спільній теці сесій; коміт у гілку worktree
 
