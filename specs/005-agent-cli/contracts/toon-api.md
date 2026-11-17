@@ -17,8 +17,13 @@ public sealed class ToonWriter
 }
 ```
 
-Вивід для коректних входів 002 не змінюється. Ключі `ToonWriter` — лише `^[A-Za-z_][A-Za-z0-9_.]*$`,
-інакше `ArgumentException` (research R-TOON-5); довільні ключі — через `ToonObject` і `ToonEncoder`.
+Вивід для коректних входів 002 не змінюється, зокрема порожній `ToonWriter` дає `""`. Зміни поведінки
+відносно 002 (усі — `ArgumentException`):
+
+- ключ, що за §7.3 потребує лапок, зокрема з цифрою чи `.` на початку (002 писав такі без лапок);
+  довільні ключі — через `ToonObject` і `ToonEncoder`, які беруть їх у лапки;
+- повторний ключ верхнього рівня чи повторна назва поля в `Table` (002 дописував обидва рядки);
+- рядок з непарним сурогатом (§3), під час `ToString()`.
 
 ## Нове API (`Arv.Cli.Output.Toon`)
 
@@ -31,7 +36,15 @@ public abstract class ToonValue
     public static ToonValue From(double value);      // NaN/±∞ → null, -0 → 0
     public static ToonValue From(string value);      // null → ArgumentNullException
 }
-public sealed class ToonPrimitive : ToonValue { /* kind + value */ }
+public enum ToonPrimitiveKind { Null, Boolean, Integer, Double, String }
+public sealed class ToonPrimitive : ToonValue
+{
+    public ToonPrimitiveKind Kind { get; }
+    public bool BooleanValue { get; }   // інший Kind → InvalidOperationException
+    public long Int64Value { get; }
+    public double DoubleValue { get; }
+    public string StringValue { get; }
+}
 public sealed class ToonObject : ToonValue
 {
     public ToonObject Add(string key, ToonValue value);   // порядок вставки; дублікат → ArgumentException
@@ -42,7 +55,10 @@ public sealed class ToonArray : ToonValue
     public ToonArray Add(ToonValue item);
     public IReadOnlyList<ToonValue> Items { get; }
 }
-public sealed record ToonOptions(int IndentSize = 2, char Delimiter = ',');   // ',', '\t', '|'
+public sealed record ToonOptions(int IndentSize = 2, char Delimiter = ',')   // ',', '\t', '|'
+{
+    public static ToonOptions Default { get; }
+}   // недопустимі значення → ArgumentException з Encode
 public static class ToonEncoder
 {
     public static string Encode(ToonValue root, ToonOptions? options = null);   // без кінцевого "\n"

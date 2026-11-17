@@ -70,6 +70,7 @@ GitHub-репозиторію. Код пишеться Windows-сумісним 
 | Файл | Зміна | Хто зачеплений |
 |---|---|---|
 | `src/Arv.Core/Reviews/ReviewService.cs` | + `Reply(ThreadId, Author, string body, bool resolve)` поруч з `AddComment` | 003 додає `List()` у той самий файл — можливий текстовий конфлікт при злитті, семантичного немає |
+| `src/Arv.Core/Reviews/ReviewRepository.cs` | + `FindThreadStatus(connection, ThreadId)` після `UpdateThreadStatus` (статус після `Reply` у тій самій транзакції) | 003 може редагувати той самий файл — можливий текстовий конфлікт |
 | `src/Arv.Core/Reviews/Entities.cs` | + `record ReplyResult(ReviewId Review, ThreadStatus ThreadStatus, Comment Comment)` у кінці файлу | — |
 | `src/Arv.Cli/Output/ToonWriter.cs` | реалізація → фасад над `ToonEncoder`; API без змін; + `Field(string, ToonValue)` | 006 (сумісно) |
 | `src/Arv.Cli/Output/NextHints.cs` | остаточні тексти (OQ-6) | 006, якщо використовує `NextHints` |

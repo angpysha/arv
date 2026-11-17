@@ -75,7 +75,8 @@ sqlite3 .arv/arv.db "UPDATE round SET verdict = 'approved' WHERE review_id = 1 A
 
 | Перевірка | Результат |
 |---|---|
-| `dotnet test -p:ArvSkipWeb=true` | 715 тестів: 711 пройдено, 0 падінь, 4 пропуски (web без `web/dist` і publish без `ARV_PUBLISH_TEST`, як у 002) |
+| `ARV_PUBLISH_TEST=1 dotnet test` (з вбудованим web) | 715/715 пройдено, 0 пропусків |
+| `dotnet test -p:ArvSkipWeb=true` | 715 тестів: 711 пройдено, 4 пропуски (web без `web/dist`, publish без `ARV_PUBLISH_TEST`) |
 | `ARV_PUBLISH_TEST=1 … PublishTests` | 2/2 пройдено, 0 збігів `IL[0-9]{4}` |
 | `dotnet publish src/Arv.Cli -c Release -r osx-arm64` | код 0, 0 збігів `IL[0-9]{4}`, бінарник 3,98 МБ; один рядок `warning` — нотатка `dsymutil` про debug map у `libRuntime.WorkstationGC.a` рантайму .NET, не MSBuild/AOT |
 | Фікстури TOON v4.4 (`ToonFixtureTests`) | 160/160 |

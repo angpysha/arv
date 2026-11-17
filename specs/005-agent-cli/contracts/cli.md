@@ -54,8 +54,8 @@ next: "Address the verdict note, then run arv submit -m <summary>."
 | `reply`: відкритих тредів немає | `Run arv submit -m <summary> to submit the fixes.` |
 
 Пріоритет у `show`/`wait`: `closed` → вердикт. Рядок «ні тредів, ні примітки» не входив у таблицю
-OQ-6 і доданий як природне доповнення (рекомендований текст «Address the verdict note» без примітки
-вводив би агента в оману).
+OQ-6; його додано під час реалізації і погоджено власником 2026-11-17 (текст «Address the verdict
+note» без примітки вводив би агента в оману).
 
 ## `arv wait`
 
