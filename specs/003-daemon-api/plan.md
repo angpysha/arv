@@ -80,7 +80,7 @@ Microsoft.AspNetCore.App` (частина спільного фреймворк�
 | Принцип | Як дотримано | Статус |
 |---|---|---|
 | I. Local-first | Kestrel лише на `IPAddress.Loopback`; перевірка `Host` (DNS rebinding), `Origin` і JSON-типу на записах, без CORS (FR-035…FR-037); жодних вихідних з'єднань; `--open` лише запускає браузер системи | ✔ |
-| II. AOT без компромісів | slim-білдер, Request Delegate Generator, source-gen JSON, DTO без поліморфізму; тест публікації рахує `IL[0-9]{4}`; спайк R-HOST-1 — 0 попереджень | ✔ |
+| II. AOT без компромісів | slim-білдер, власна таблиця маршрутів без RDG (R-HOST-5), source-gen JSON, DTO без поліморфізму; тест публікації рахує `IL[0-9]{4}`; спайк R-HOST-1 — 0 попереджень | ✔ |
 | III. Агент — користувач першого класу | `serve` друкує компактний запис старту (TOON/JSON/людський), коди 0/1 задокументовано ([serve-cli.md](contracts/serve-cli.md)); `next` для довгоживучого процесу недоречний | ✔ |
 | IV. Не чіпати роботу користувача | записи лише через ядро; службові файли лише в `.arv/`; `.gitignore` у `.arv/` доповнюється, решта рядків не чіпається; тест SC-007 на кожному сценарії | ✔ |
 | V. Гейт не залежить від агента | демон гейта не торкається; гейт (006) працює без демона | ✔ (н/з) |
@@ -136,6 +136,7 @@ src/Arv.Cli/
     │   ├── ApiDtos.cs               # відповіді й запити, мапінг з ядра
     │   ├── ApiErrors.cs             # тіло помилки, відображення винятків
     │   ├── ApiRequests.cs           # читання тіла, суворий розбір, id з шляху
+    │   ├── ApiRouter.cs             # власна таблиця маршрутів /api: 404 no_route, 405 + Allow (R-HOST-5)
     │   ├── RequestGuards.cs         # Host, Origin, Content-Type
     │   ├── ReviewReadEndpoints.cs   # GET-маршрути §4.4
     │   └── ReviewWriteEndpoints.cs  # POST/PATCH-маршрути §4.4
@@ -151,10 +152,12 @@ tests/Arv.Core.Tests/
 
 tests/Arv.Cli.Tests/
 ├── TestSupport/TestDaemon.cs        # внутрішньопроцесний демон на 127.0.0.1:0 + HttpClient + SSE-читач
+├── TestSupport/ServeProcess.cs      # процес arv serve: запис старту, SIGINT, kill
+├── Daemon/DaemonHostSmokeTests.cs
 ├── Daemon/ReviewsReadApiTests.cs    # GET /reviews, /reviews/{id}, diff, interdiff
 ├── Daemon/ThreadsApiTests.cs        # POST threads, POST comments, PATCH thread
 ├── Daemon/VerdictApiTests.cs
-├── Daemon/ApiErrorsTests.cs         # 400/404/405/415, no_route, невідомі ключі
+├── Daemon/ApiErrorsTests.cs         # відображення винятків → HTTP (503 busy, 500 internal, …)
 ├── Daemon/GuardsTests.cs            # Host, Origin, CORS
 ├── Daemon/EventsApiTests.cs         # ready, усі типи подій, ping, кілька підписників
 ├── Daemon/StaticWebTests.cs
