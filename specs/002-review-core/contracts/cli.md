@@ -148,6 +148,9 @@ Next: Fix the open threads, then run arv submit -m <summary>.
 
 ### `next` (попередні тексти; остаточні — у 005)
 
+> (005) Остаточні тексти `next` (зокрема нові для `pending` і `changes_requested`) і поле `note` у
+> `show` — у [005 contracts/cli.md](../../005-agent-cli/contracts/cli.md). Таблиця нижче — історія 002.
+
 | Стан | `next` |
 |---|---|
 | статус `closed` | `Review is closed. Run arv submit to start a new review.` |

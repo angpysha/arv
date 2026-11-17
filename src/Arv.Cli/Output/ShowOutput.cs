@@ -6,9 +6,10 @@ using Arv.Core.Reviews;
 namespace Arv.Cli.Output;
 
 /// <summary>
-/// stdout of <c>arv show</c> in its three forms (contracts/cli.md "arv show", docs/plan.md §4.3,
-/// FR-035, FR-035a). Only <c>open</c> threads are listed, by id; <c>round</c>, <c>verdict</c> and
-/// <c>summary</c> come from the latest round; <c>body</c> is the thread's first comment.
+/// stdout of <c>arv show</c> and <c>arv wait</c> in its three forms (002 contracts/cli.md "arv show",
+/// 005 contracts/cli.md, docs/plan.md §4.3). Only <c>open</c> threads are listed, by id; <c>round</c>,
+/// <c>verdict</c>, <c>note</c> and <c>summary</c> come from the latest round; <c>note</c> appears only when
+/// non-empty; <c>body</c> is the thread's first comment. <c>wait</c> on timeout passes its own <c>next</c>.
 /// </summary>
 public static class ShowOutput
 {
@@ -23,7 +24,10 @@ public static class ShowOutput
             : throw new ArvException($"corrupted data: review {state.Review.Id.Format()} has no rounds");
     }
 
-    /// <summary>The <c>next</c> hint: closed takes precedence, then the latest round's verdict.</summary>
+    /// <summary>
+    /// The <c>next</c> hint: closed takes precedence, then the latest round's verdict;
+    /// <c>changes_requested</c> depends on open threads and the verdict note (005 contracts/cli.md).
+    /// </summary>
     public static string Next(ReviewState state)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -32,13 +36,27 @@ public static class ShowOutput
             return NextHints.Closed;
         }
 
-        return LatestRound(state).Verdict switch
+        var round = LatestRound(state);
+        return round.Verdict switch
         {
             Verdict.Approved => NextHints.Approved,
-            Verdict.ChangesRequested => NextHints.ChangesRequested,
+            Verdict.ChangesRequested when OpenThreads(state).Count > 0 => NextHints.ChangesRequested,
+            Verdict.ChangesRequested when Note(round) is not null => NextHints.ChangesRequestedNote,
+            Verdict.ChangesRequested => NextHints.ChangesRequestedBare,
             _ => NextHints.Pending(state.Review.Id.Format()),
         };
     }
+
+    /// <summary>The latest round's verdict note, or <c>null</c> when absent or blank.</summary>
+    public static string? Note(Round round)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        return string.IsNullOrWhiteSpace(round.VerdictNote) ? null : round.VerdictNote;
+    }
+
+    /// <summary>Exit code of <c>show</c> (and of <c>wait</c> once decided): 2 for <c>changes_requested</c>, else 0.</summary>
+    public static int ExitCode(ReviewState state) =>
+        LatestRound(state).Verdict == Verdict.ChangesRequested ? ExitCodes.ChangesRequested : ExitCodes.Ok;
 
     /// <summary>Open threads by id (the state already orders threads by id).</summary>
     public static IReadOnlyList<ThreadView> OpenThreads(ReviewState state)
@@ -48,8 +66,12 @@ public static class ShowOutput
     }
 
     /// <summary>TOON (form of §4.3); <c>lines</c> is a bare number for one line, <c>N-M</c> otherwise.</summary>
-    public static string Toon(ReviewState state)
+    public static string Toon(ReviewState state) => Toon(state, Next(state));
+
+    /// <summary>TOON with an explicit <c>next</c> (used by <c>wait</c> on timeout).</summary>
+    public static string Toon(ReviewState state, string next)
     {
+        ArgumentNullException.ThrowIfNull(next);
         var round = LatestRound(state);
         var rows = new List<IReadOnlyList<ToonCell>>();
         foreach (var view in OpenThreads(state))
@@ -66,19 +88,29 @@ public static class ShowOutput
             ]);
         }
 
-        return new ToonWriter()
+        var writer = new ToonWriter()
             .Field("review", state.Review.Id.Format())
             .Field("round", round.Number)
-            .Field("verdict", round.Verdict.ToDbString())
+            .Field("verdict", round.Verdict.ToDbString());
+        if (Note(round) is { } note)
+        {
+            writer.Field("note", note);
+        }
+
+        return writer
             .Field("summary", round.Summary)
             .Table("threads", ThreadFields, rows)
-            .Field("next", Next(state))
+            .Field("next", next)
             .ToString();
     }
 
     /// <summary>JSON: the same fields; <c>threads</c> is an array of objects (possibly empty), <c>lines</c> always a string.</summary>
-    public static string Json(ReviewState state)
+    public static string Json(ReviewState state) => Json(state, Next(state));
+
+    /// <summary>JSON with an explicit <c>next</c> (used by <c>wait</c> on timeout).</summary>
+    public static string Json(ReviewState state, string next)
     {
+        ArgumentNullException.ThrowIfNull(next);
         var round = LatestRound(state);
         var threads = OpenThreads(state);
         return JsonOutput.Render(w =>
@@ -86,6 +118,11 @@ public static class ShowOutput
             w.WriteString("review", state.Review.Id.Format());
             w.WriteNumber("round", round.Number);
             w.WriteString("verdict", round.Verdict.ToDbString());
+            if (Note(round) is { } note)
+            {
+                w.WriteString("note", note);
+            }
+
             w.WriteString("summary", round.Summary);
             w.WriteStartArray("threads");
             foreach (var view in threads)
@@ -102,18 +139,27 @@ public static class ShowOutput
             }
 
             w.WriteEndArray();
-            w.WriteString("next", Next(state));
+            w.WriteString("next", next);
         });
     }
 
     /// <summary>Short human text for a terminal; a thread body is shown by its first line only.</summary>
-    public static string Human(ReviewState state)
+    public static string Human(ReviewState state) => Human(state, Next(state));
+
+    /// <summary>Human text with an explicit <c>next</c> (used by <c>wait</c> on timeout).</summary>
+    public static string Human(ReviewState state, string next)
     {
+        ArgumentNullException.ThrowIfNull(next);
         var round = LatestRound(state);
         var threads = OpenThreads(state);
         var sb = new StringBuilder();
         sb.Append(state.Review.Id.Format()).Append(" round ").Append(round.Number.ToString(CultureInfo.InvariantCulture))
             .Append(": ").Append(round.Verdict.ToDbString()).Append('\n');
+        if (Note(round) is { } note)
+        {
+            sb.Append("Note: ").Append(FirstLine(note)).Append('\n');
+        }
+
         sb.Append("Summary: ").Append(round.Summary).Append('\n');
         if (threads.Count == 0)
         {
@@ -133,7 +179,7 @@ public static class ShowOutput
             }
         }
 
-        sb.Append("Next: ").Append(Next(state)).Append('\n');
+        sb.Append("Next: ").Append(next).Append('\n');
         return sb.ToString();
     }
 

@@ -1,7 +1,6 @@
 using Arv.Cli.Cli;
 using Arv.Cli.Output;
 using Arv.Core;
-using Arv.Core.Repo;
 using Arv.Core.Reviews;
 
 namespace Arv.Cli.Commands;
@@ -15,9 +14,9 @@ namespace Arv.Cli.Commands;
 public sealed class ShowCommand : ICommand
 {
     /// <summary>The latest round's verdict is <c>changes_requested</c> (docs/plan.md §4.3).</summary>
-    public const int ExitChangesRequested = 2;
+    public const int ExitChangesRequested = ExitCodes.ChangesRequested;
 
-    internal const string DetachedHead = "HEAD is detached; pass a review id.";
+    internal const string DetachedHead = ReviewLookup.DetachedHead;
 
     private const string Usage =
         "Usage: arv show [<review-id>]\n"
@@ -50,23 +49,8 @@ public sealed class ShowCommand : ICommand
             throw new ArvException($"unexpected argument '{args.Positionals[1]}' for '{Name}'. Run 'arv {Name} --help'.");
         }
 
-        ReviewState state;
-        if (args.Positionals.Count == 1)
-        {
-            var text = args.Positionals[0];
-            if (!ReviewId.TryParse(text, out var id))
-            {
-                throw new ArvException($"invalid review id '{text}' (expected r_<number>).");
-            }
-
-            state = new ReviewService(ctx.Repo, ctx.Store, ctx.Git).Get(id);
-        }
-        else
-        {
-            var branch = CurrentBranch(ctx);
-            state = new ReviewService(ctx.Repo, ctx.Store, ctx.Git).FindForBranch(branch)
-                ?? throw new ArvException($"no review for branch '{branch}'. Run arv submit -m <summary>.");
-        }
+        var id = ReviewLookup.ParseId(args.Positionals.Count == 1 ? args.Positionals[0] : null);
+        var state = ReviewLookup.Resolve(ctx, id);
 
         ctx.Out.Write(ctx.Format switch
         {
@@ -75,21 +59,6 @@ public sealed class ShowCommand : ICommand
             _ => ShowOutput.Human(state),
         });
 
-        return ShowOutput.LatestRound(state).Verdict == Verdict.ChangesRequested
-            ? ExitChangesRequested
-            : Dispatcher.ExitOk;
-    }
-
-    /// <summary>The checked-out branch; a detached HEAD gets the <c>show</c> text instead of the submit one.</summary>
-    private static string CurrentBranch(CommandContext ctx)
-    {
-        try
-        {
-            return RepoState.GetHead(ctx.Repo, ctx.Git).Branch;
-        }
-        catch (ArvException ex) when (string.Equals(ex.Message, RepoState.DetachedHead, StringComparison.Ordinal))
-        {
-            throw new ArvException(DetachedHead, ex);
-        }
+        return ShowOutput.ExitCode(state);
     }
 }

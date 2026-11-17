@@ -14,7 +14,7 @@ public sealed class ToonWriterTests
     [DataRow("41-48", "41-48")]
     [DataRow("hello world", "hello world")]
     [DataRow("No changes since round 2. Edit files before submitting again.", "No changes since round 2. Edit files before submitting again.")]
-    [DataRow("Fix the open threads, then run arv submit -m <summary>.", "\"Fix the open threads, then run arv submit -m <summary>.\"")]
+    [DataRow("Fix each open thread, answer it with arv reply <thread> -m <text> --fixed, then run arv submit -m <summary>.", "\"Fix each open thread, answer it with arv reply <thread> -m <text> --fixed, then run arv submit -m <summary>.\"")]
     [DataRow("café", "café")]
     [DataRow("Перевір null", "Перевір null")]
     [DataRow("🚀 ship", "🚀 ship")]
@@ -85,7 +85,7 @@ public sealed class ToonWriterTests
             .ToString();
 
         Assert.AreEqual(
-            "review: r_12\nround: 2\nfiles: 3\nnext: \"Wait for the human verdict, then run arv show r_12.\"\n",
+            "review: r_12\nround: 2\nfiles: 3\nnext: Run arv wait r_12 to block until the human verdict.\n",
             toon);
     }
 
@@ -131,7 +131,7 @@ public sealed class ToonWriterTests
             "threads[2]{id,type,file,lines,status,body}:\n" +
             "  t3,blocking,src/Auth/TokenService.cs,41-48,open,\"Null check missing, see line 41\"\n" +
             "  t5,nit,src/Api/Program.cs,12,open,Rename var\n" +
-            "next: \"Fix the open threads, then run arv submit -m <summary>.\"\n";
+            "next: \"Fix each open thread, answer it with arv reply <thread> -m <text> --fixed, then run arv submit -m <summary>.\"\n";
         Assert.AreEqual(expected, toon);
     }
 
@@ -193,6 +193,39 @@ public sealed class ToonWriterTests
 }
 
 [TestClass]
+public sealed class ToonWriterFacadeTests
+{
+    [TestMethod]
+    public void FieldWithToonValue_UsesTheFullEncoder()
+    {
+        var hook = new Arv.Cli.Output.Toon.ToonObject()
+            .Add("tool", Arv.Cli.Output.Toon.ToonValue.From("Bash"))
+            .Add("args", new Arv.Cli.Output.Toon.ToonArray().Add(Arv.Cli.Output.Toon.ToonValue.From("git")).Add(Arv.Cli.Output.Toon.ToonValue.From("commit")));
+
+        var toon = new ToonWriter().Field("allowed", false).Field("hook", hook).Field("next", "Run arv submit.").ToString();
+
+        Assert.AreEqual("allowed: false\nhook:\n  tool: Bash\n  args[2]: git,commit\nnext: Run arv submit.\n", toon);
+    }
+
+    [TestMethod]
+    [DataRow("1st")]
+    [DataRow(".hidden")]
+    [DataRow("a-b")]
+    public void KeyThatNeedsQuotes_Throws(string key)
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => new ToonWriter().Field(key, "x"));
+        Assert.ThrowsExactly<ArgumentException>(() => new ToonWriter().Table("t", [key], [["x"]]));
+    }
+
+    [TestMethod]
+    public void UnpairedSurrogate_Throws()
+    {
+        var bad = "a" + '\uD800';
+        Assert.ThrowsExactly<ArgumentException>(() => new ToonWriter().Field("v", bad).ToString());
+    }
+}
+
+[TestClass]
 public sealed class NextHintsTests
 {
     [TestMethod]
@@ -200,9 +233,16 @@ public sealed class NextHintsTests
     {
         Assert.AreEqual("Review is closed. Run arv submit to start a new review.", NextHints.Closed);
         Assert.AreEqual("Approved. Commit without changing files.", NextHints.Approved);
-        Assert.AreEqual("Fix the open threads, then run arv submit -m <summary>.", NextHints.ChangesRequested);
-        Assert.AreEqual("Wait for the human verdict, then run arv show r_7.", NextHints.Pending("r_7"));
-        Assert.AreEqual("Wait for the human verdict, then run arv show r_7.", NextHints.Pending(7L));
+        Assert.AreEqual(
+            "Fix each open thread, answer it with arv reply <thread> -m <text> --fixed, then run arv submit -m <summary>.",
+            NextHints.ChangesRequested);
+        Assert.AreEqual("Address the verdict note, then run arv submit -m <summary>.", NextHints.ChangesRequestedNote);
+        Assert.AreEqual("Make the requested changes, then run arv submit -m <summary>.", NextHints.ChangesRequestedBare);
+        Assert.AreEqual("Run arv wait r_7 to block until the human verdict.", NextHints.Pending("r_7"));
+        Assert.AreEqual("Run arv wait r_7 to block until the human verdict.", NextHints.Pending(7L));
+        Assert.AreEqual("No verdict yet. Run arv wait r_7 again.", NextHints.WaitTimeout("r_7"));
+        Assert.AreEqual("Reply to the remaining open threads, then run arv submit -m <summary>.", NextHints.ReplyRemaining);
+        Assert.AreEqual("Run arv submit -m <summary> to submit the fixes.", NextHints.ReplyDone);
         Assert.AreEqual("No changes since round 3. Edit files before submitting again.", NextHints.Unchanged(3));
     }
 }

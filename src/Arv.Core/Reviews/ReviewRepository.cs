@@ -310,6 +310,15 @@ internal static class ReviewRepository
         EnsureOneThreadRow(command, thread);
     }
 
+    /// <summary>The thread's status, or null when the thread does not exist.</summary>
+    public static ThreadStatus? FindThreadStatus(SqliteConnection connection, ThreadId thread)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT status FROM thread WHERE id = $id";
+        command.Parameters.AddWithValue("$id", thread.Value);
+        return command.ExecuteScalar() is string status ? ReviewEnums.ParseThreadStatus(status) : null;
+    }
+
     public static void UpdateThreadLesson(SqliteConnection connection, ThreadId thread, bool isLesson)
     {
         using var command = connection.CreateCommand();
