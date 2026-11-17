@@ -12,6 +12,12 @@ internal static class ReviewRepository
 {
     private const string ReviewColumns = "id, branch, target_branch, kind, feature, status, created_at";
     private const string RoundColumns = "review_id, number, base_sha, head_sha, tree_hash, summary, verdict, verdict_note, created_at";
+    private const int ReviewColumnCount = 7;
+    private const int RoundColumnCount = 9;
+
+    // Thread and comment columns carry the round number (joined as r), not the round row id.
+    private const string ThreadColumns = "t.id, t.review_id, r.number, t.file, t.side, t.line_start, t.line_end, t.type, t.status, t.is_lesson";
+    private const string CommentColumns = "c.id, c.thread_id, r.number, c.author, c.body, c.created_at";
 
     // ---- transactions ----------------------------------------------------------------------
 
@@ -20,6 +26,12 @@ internal static class ReviewRepository
     /// <c>busy_timeout</c>), so the reads that follow cannot be invalidated by another writer.
     /// </summary>
     public static void BeginImmediate(SqliteConnection connection) => Execute(connection, "BEGIN IMMEDIATE");
+
+    /// <summary>
+    /// <c>BEGIN</c> (deferred): a read transaction, so several queries see one consistent state of
+    /// the database without taking the write lock.
+    /// </summary>
+    public static void BeginRead(SqliteConnection connection) => Execute(connection, "BEGIN");
 
     public static void Commit(SqliteConnection connection) => Execute(connection, "COMMIT");
 
@@ -66,6 +78,40 @@ internal static class ReviewRepository
         command.Parameters.AddWithValue("$branch", branch);
         using var reader = command.ExecuteReader();
         return reader.Read() ? ReadReview(reader) : null;
+    }
+
+    /// <summary>
+    /// Every review by descending id with its latest round (highest number) and its count of
+    /// <c>open</c> threads, in one query. A review without rounds is corrupted data.
+    /// </summary>
+    public static List<ReviewSummary> ListReviewSummaries(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT r.id, r.branch, r.target_branch, r.kind, r.feature, r.status, r.created_at, "
+            + "rd.review_id, rd.number, rd.base_sha, rd.head_sha, rd.tree_hash, rd.summary, rd.verdict, rd.verdict_note, rd.created_at, "
+            + "(SELECT COUNT(*) FROM thread t WHERE t.review_id = r.id AND t.status = $open) "
+            + "FROM review r "
+            + "LEFT JOIN round rd ON rd.review_id = r.id "
+            + "AND rd.number = (SELECT MAX(m.number) FROM round m WHERE m.review_id = r.id) "
+            + "ORDER BY r.id DESC";
+        command.Parameters.AddWithValue("$open", ThreadStatus.Open.ToDbString());
+        using var reader = command.ExecuteReader();
+        var result = new List<ReviewSummary>();
+        while (reader.Read())
+        {
+            var review = ReadReview(reader);
+            if (reader.IsDBNull(ReviewColumnCount))
+            {
+                throw new ArvException($"corrupted data: review {review.Id.Format()} has no rounds");
+            }
+
+            var round = ReadRound(reader, ReviewColumnCount);
+            var open = checked((int)reader.GetInt64(ReviewColumnCount + RoundColumnCount));
+            result.Add(new ReviewSummary(review, round, open));
+        }
+
+        return result;
     }
 
     /// <summary>Inserts a <c>code</c> review with status <c>open</c>; returns its id.</summary>
@@ -291,20 +337,14 @@ internal static class ReviewRepository
         using (var command = connection.CreateCommand())
         {
             command.CommandText =
-                "SELECT c.id, c.thread_id, r.number, c.author, c.body, c.created_at "
+                $"SELECT {CommentColumns} "
                 + "FROM comment c JOIN thread t ON t.id = c.thread_id JOIN round r ON r.id = c.round_id "
                 + "WHERE t.review_id = $review ORDER BY c.thread_id, c.id";
             command.Parameters.AddWithValue("$review", review.Value);
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                var comment = new Comment(
-                    reader.GetInt64(0),
-                    new ThreadId(reader.GetInt64(1)),
-                    checked((int)reader.GetInt64(2)),
-                    ReviewEnums.ParseAuthor(reader.GetString(3)),
-                    reader.GetString(4),
-                    reader.GetString(5));
+                var comment = ReadComment(reader);
                 if (!comments.TryGetValue(comment.ThreadId.Value, out var list))
                 {
                     list = [];
@@ -317,7 +357,7 @@ internal static class ReviewRepository
 
         using var threads = connection.CreateCommand();
         threads.CommandText =
-            "SELECT t.id, t.review_id, r.number, t.file, t.side, t.line_start, t.line_end, t.type, t.status, t.is_lesson "
+            $"SELECT {ThreadColumns} "
             + "FROM thread t JOIN round r ON r.id = t.round_id "
             + "WHERE t.review_id = $review ORDER BY t.id";
         threads.Parameters.AddWithValue("$review", review.Value);
@@ -325,17 +365,7 @@ internal static class ReviewRepository
         var result = new List<ThreadView>();
         while (rows.Read())
         {
-            var thread = new ReviewThread(
-                new ThreadId(rows.GetInt64(0)),
-                new ReviewId(rows.GetInt64(1)),
-                checked((int)rows.GetInt64(2)),
-                rows.GetString(3),
-                ReviewEnums.ParseSide(rows.GetString(4)),
-                checked((int)rows.GetInt64(5)),
-                checked((int)rows.GetInt64(6)),
-                ReviewEnums.ParseThreadType(rows.GetString(7)),
-                ReviewEnums.ParseThreadStatus(rows.GetString(8)),
-                rows.GetInt64(9) != 0);
+            var thread = ReadThread(rows);
             result.Add(new ThreadView(
                 thread,
                 comments.TryGetValue(thread.Id.Value, out var list) ? list : []));
@@ -344,7 +374,59 @@ internal static class ReviewRepository
         return result;
     }
 
+    /// <summary>Thread <paramref name="id"/> with its comments by id (same shape as <see cref="ListThreadViews"/>), or null.</summary>
+    public static ThreadView? FindThreadView(SqliteConnection connection, ThreadId id)
+    {
+        ReviewThread thread;
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText =
+                $"SELECT {ThreadColumns} FROM thread t JOIN round r ON r.id = t.round_id WHERE t.id = $thread";
+            command.Parameters.AddWithValue("$thread", id.Value);
+            using var reader = command.ExecuteReader();
+            if (!reader.Read())
+            {
+                return null;
+            }
+
+            thread = ReadThread(reader);
+        }
+
+        using var comments = connection.CreateCommand();
+        comments.CommandText =
+            $"SELECT {CommentColumns} FROM comment c JOIN round r ON r.id = c.round_id WHERE c.thread_id = $thread ORDER BY c.id";
+        comments.Parameters.AddWithValue("$thread", id.Value);
+        using var rows = comments.ExecuteReader();
+        var list = new List<Comment>();
+        while (rows.Read())
+        {
+            list.Add(ReadComment(rows));
+        }
+
+        return new ThreadView(thread, list);
+    }
+
     // ---- mapping ---------------------------------------------------------------------------
+
+    private static ReviewThread ReadThread(SqliteDataReader reader) => new(
+        new ThreadId(reader.GetInt64(0)),
+        new ReviewId(reader.GetInt64(1)),
+        checked((int)reader.GetInt64(2)),
+        reader.GetString(3),
+        ReviewEnums.ParseSide(reader.GetString(4)),
+        checked((int)reader.GetInt64(5)),
+        checked((int)reader.GetInt64(6)),
+        ReviewEnums.ParseThreadType(reader.GetString(7)),
+        ReviewEnums.ParseThreadStatus(reader.GetString(8)),
+        reader.GetInt64(9) != 0);
+
+    private static Comment ReadComment(SqliteDataReader reader) => new(
+        reader.GetInt64(0),
+        new ThreadId(reader.GetInt64(1)),
+        checked((int)reader.GetInt64(2)),
+        ReviewEnums.ParseAuthor(reader.GetString(3)),
+        reader.GetString(4),
+        reader.GetString(5));
 
     private static Review ReadReview(SqliteDataReader reader) => new(
         new ReviewId(reader.GetInt64(0)),
@@ -355,16 +437,17 @@ internal static class ReviewRepository
         ReviewEnums.ParseReviewStatus(reader.GetString(5)),
         reader.GetString(6));
 
-    private static Round ReadRound(SqliteDataReader reader) => new(
-        new ReviewId(reader.GetInt64(0)),
-        checked((int)reader.GetInt64(1)),
-        reader.GetString(2),
-        reader.GetString(3),
-        reader.GetString(4),
-        reader.GetString(5),
-        ReviewEnums.ParseVerdict(reader.GetString(6)),
-        reader.IsDBNull(7) ? null : reader.GetString(7),
-        reader.GetString(8));
+    /// <summary>Maps the <see cref="RoundColumns"/> that start at ordinal <paramref name="offset"/>.</summary>
+    private static Round ReadRound(SqliteDataReader reader, int offset = 0) => new(
+        new ReviewId(reader.GetInt64(offset)),
+        checked((int)reader.GetInt64(offset + 1)),
+        reader.GetString(offset + 2),
+        reader.GetString(offset + 3),
+        reader.GetString(offset + 4),
+        reader.GetString(offset + 5),
+        ReviewEnums.ParseVerdict(reader.GetString(offset + 6)),
+        reader.IsDBNull(offset + 7) ? null : reader.GetString(offset + 7),
+        reader.GetString(offset + 8));
 
     private static void Execute(SqliteConnection connection, string sql)
     {
