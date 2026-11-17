@@ -1,17 +1,19 @@
+using System.Text;
 using Microsoft.Data.Sqlite;
 
 namespace Arv.Core.Storage;
 
 /// <summary>
 /// The per-worktree store <c>&lt;root&gt;/.arv/arv.db</c> (contracts/extension-points.md §4).
-/// <see cref="Open"/> creates <c>.arv/</c> and its <c>.gitignore</c> when missing and migrates the database.
+/// <see cref="Open"/> creates <c>.arv/</c> and its <c>.gitignore</c> when missing (or appends the lines missing
+/// from an existing <c>.gitignore</c>, contracts/core-api-additions.md §3 of 003) and migrates the database.
 /// </summary>
 public sealed class ArvStore : IDisposable
 {
     public const string DirectoryName = ".arv";
     public const string DatabaseFileName = "arv.db";
 
-    internal const string GitignoreContent = "arv.db\narv.db-wal\narv.db-shm\n";
+    internal const string GitignoreContent = "arv.db\narv.db-wal\narv.db-shm\ndaemon.*\n";
 
     private ArvStore(string databasePath, int schemaVersion)
     {
@@ -104,7 +106,7 @@ public sealed class ArvStore : IDisposable
             }
 
             Directory.CreateDirectory(arvDirectory);
-            WriteGitignoreIfMissing(Path.Combine(arvDirectory, ".gitignore"));
+            EnsureGitignore(Path.Combine(arvDirectory, ".gitignore"));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -112,10 +114,11 @@ public sealed class ArvStore : IDisposable
         }
     }
 
-    private static void WriteGitignoreIfMissing(string path)
+    private static void EnsureGitignore(string path)
     {
         if (File.Exists(path))
         {
+            AppendMissingGitignoreLines(path);
             return;
         }
 
@@ -128,6 +131,50 @@ public sealed class ArvStore : IDisposable
         catch (IOException) when (File.Exists(path))
         {
             // Created concurrently by another opener: keep theirs.
+        }
+    }
+
+    /// <summary>
+    /// Appends the <see cref="GitignoreContent"/> lines an existing <c>.gitignore</c> lacks, leaving its
+    /// lines and their order untouched; does not write at all when nothing is missing. Two concurrent
+    /// openers may both append the same line, which is harmless for git.
+    /// </summary>
+    private static void AppendMissingGitignoreLines(string path)
+    {
+        try
+        {
+            var text = File.ReadAllText(path);
+            var existing = new HashSet<string>(
+                text.Split('\n').Select(line => line.Trim('\r').Trim()),
+                StringComparer.Ordinal);
+            var missing = GitignoreContent
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Where(line => !existing.Contains(line))
+                .ToArray();
+            if (missing.Length == 0)
+            {
+                return;
+            }
+
+            var append = new StringBuilder();
+            if (text.Length > 0 && !text.EndsWith('\n'))
+            {
+                append.Append('\n');
+            }
+
+            foreach (var line in missing)
+            {
+                append.Append(line).Append('\n');
+            }
+
+            using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read);
+            using var writer = new StreamWriter(stream);
+            writer.Write(append.ToString());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The database works without these ignore lines (e.g. a read-only .gitignore the user
+            // chose to lock), so a failure to update an existing file must not fail opening the store.
         }
     }
 }
