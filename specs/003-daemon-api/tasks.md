@@ -77,8 +77,8 @@ description: "Task list for 003 daemon-api"
 
 **Independent Test**: цикл тред → коментар → розв'язання → `changes_requested` → CLI-раунд 2 → `approved`; `arv show` бачить те саме.
 
-- [ ] T016 [P] [US3] src/Arv.Cli/Daemon/Api/ReviewWriteEndpoints.cs: `POST /api/reviews/{id}/threads` (201 + `Location`), `POST /api/threads/{id}/comments` (201), `PATCH /api/threads/{id}` (перевірка обох полів до запису, статус → урок, відповідь через `GetThread`), `POST /api/reviews/{id}/rounds/{n}/verdict` (відповідь — стан рев'ю); автор завжди `human`; реєстрація в `DaemonHost`
-- [ ] T017 [US3] tests/Arv.Cli.Tests/Daemon/ThreadsApiTests.cs і tests/Arv.Cli.Tests/Daemon/VerdictApiTests.cs: успіх кожного ендпоінта; поле `author`/невідомий ключ → 400; відсутнє поле, `null`, неправильний тип, невідомий `type`/`side`/`status` → 400 `invalid_request`; правила ядра (рядки поза файлом, бінарний файл, файл не в diff, порожнє тіло, `pending`, не останній раунд) → 400 `invalid`; неіснуючі → 404; закрите рев'ю (`ReviewService.Close`) → 409; PATCH порожній `{}` → 400; повний цикл SC-005 з `arv show` (процес) і SC-007 (робоче дерево не змінилось). Залежить від T008, T016
+- [X] T016 [P] [US3] src/Arv.Cli/Daemon/Api/ReviewWriteEndpoints.cs: `POST /api/reviews/{id}/threads` (201 + `Location`), `POST /api/threads/{id}/comments` (201), `PATCH /api/threads/{id}` (перевірка обох полів до запису, статус → урок, відповідь через `GetThread`), `POST /api/reviews/{id}/rounds/{n}/verdict` (відповідь — стан рев'ю); автор завжди `human`; реєстрація в `DaemonHost`
+- [X] T017 [US3] tests/Arv.Cli.Tests/Daemon/ThreadsApiTests.cs і tests/Arv.Cli.Tests/Daemon/VerdictApiTests.cs: успіх кожного ендпоінта; поле `author`/невідомий ключ → 400; відсутнє поле, `null`, неправильний тип, невідомий `type`/`side`/`status` → 400 `invalid_request`; правила ядра (рядки поза файлом, бінарний файл, файл не в diff, порожнє тіло, `pending`, не останній раунд) → 400 `invalid`; неіснуючі → 404; закрите рев'ю (`ReviewService.Close`) → 409; PATCH порожній `{}` → 400; повний цикл SC-005 з `arv show` (процес) і SC-007 (робоче дерево не змінилось). Залежить від T008, T016
 
 ---
 
