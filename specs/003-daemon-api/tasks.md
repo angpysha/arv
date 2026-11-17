@@ -26,7 +26,7 @@ description: "Task list for 003 daemon-api"
 
 ## Phase 1: Setup
 
-- [ ] T001 Додати `<FrameworkReference Include="Microsoft.AspNetCore.App" />` у src/Arv.Cli/Arv.Cli.csproj; переконатися, що `dotnet build` і наявні тести зелені (R-HOST-1)
+- [X] T001 Додати `<FrameworkReference Include="Microsoft.AspNetCore.App" />` у src/Arv.Cli/Arv.Cli.csproj; переконатися, що `dotnet build` і наявні тести зелені (R-HOST-1)
 
 ---
 
