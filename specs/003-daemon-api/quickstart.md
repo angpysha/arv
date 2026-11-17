@@ -105,4 +105,32 @@ kill -INT %1; sleep 1; ls .arv
 
 ## Фактичні результати
 
-_Заповнюється після реалізації._
+2026-11-17, macOS arm64 (Darwin 27), .NET SDK 11.0.100, git з Xcode. Windows не запускався.
+
+**Тести** (`ARV_PUBLISH_TEST=1 dotnet test`, з вебчастиною): 847 з 847 пройшли, 0 пропущено
+(базова лінія до 003 — 555). Нові класи: `ReviewServiceListTests`, `StoreChangeFeedTests`,
+`StoreGitignoreTests` (ядро); `ReviewsReadApiTests`, `ThreadsApiTests`, `VerdictApiTests`,
+`EventsApiTests`, `GuardsTests`, `ApiErrorsTests`, `StaticWebTests`, `DaemonFilesTests`,
+`ContractExamplesTests`, `DaemonPerformanceTests`, `DaemonHostSmokeTests`, `ServeCommandTests`.
+
+**AOT** (`dotnet publish src/Arv.Cli -c Release -r osx-arm64 -o out/arv`): 0 `IL[0-9]{4}`, лише шум
+clang про кеш модулів; один файл `arv` 13,7 МБ.
+
+**Сценарій 3 на AOT-бінарнику** (скрипт Python замість `&`/`kill -INT`: фонова задача
+неінтерактивної оболонки ігнорує SIGINT, research R-HOST-4; порт 7999):
+
+| Крок | Результат |
+|---|---|
+| `arv serve --port 7999` | запис старту `url: "http://127.0.0.1:7999/"`, `port: 7999`, `pid: …` за 0,03 с; `daemon.json` з тим самим портом; `git status` — лише `?? .arv/.gitignore` і робочий `a.txt` |
+| `GET /api/reviews` | `{"reviews":[{"review":{"id":"r_1",…,"feature":null,"status":"open",…` |
+| `GET …/rounds/1/diff` | `a.txt`, `added`, три рядки `added` |
+| `POST …/threads` | 201, `t1`, автор `human` |
+| `GET /` | 200 (вбудований UI) |
+| `arv submit -m second` окремим процесом | `round.created {"review":"r_1","round":2}` через 0,09 с після виходу процесу |
+| `POST …/rounds/2/verdict` `approved` | 200; події `review.updated` (`approved`), потім `verdict.changed`; `arv show` — `verdict: approved`, код 0 |
+| чужий `Host` / чужий `Origin` | 400 / 403 |
+| SIGINT | код 0, `daemon.json` видалено |
+
+Спостереження: подія `comment.created` про тред, створений до підписки, прийшла після `ready`
+(опитування відбулося вже після підписки). Це дозволено контрактом; уточнення додано в
+[contracts/events.md](contracts/events.md).

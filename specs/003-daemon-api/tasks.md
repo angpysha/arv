@@ -108,7 +108,7 @@ description: "Task list for 003 daemon-api"
 - [X] T021 [P] tests/Arv.Cli.Tests/Daemon/ContractExamplesTests.cs: набір ключів і типи значень відповідей (`Review`, `Round`, `Thread`, `Comment`, `ReviewState`, `Diff`, `ReviewSummary`, помилка, кадри подій, `daemon.json`, запис старту JSON) точно збігаються з прикладами контрактів (SC-002)
 - [X] T022 [P] tests/Arv.Cli.Tests/Daemon/DaemonPerformanceTests.cs: стан рев'ю з 20 тредами і diff раунду з 50 файлами < 300 мс (SC-006), старт демона < 1 с (SC-003)
 - [X] T023 [P] Відобразити додатки ядра в specs/002-review-core/contracts/core-api.md (§6: `List`, `GetThread`, `ReviewSummary`, `StoreChangeFeed`) і specs/001-foundation/contracts/extension-points.md (§4 `.gitignore`, §5 використання `EmbeddedWeb` демоном, `FrameworkReference`)
-- [ ] T024 Повний прогін: `dotnet test` і `ARV_PUBLISH_TEST=1 dotnet test` зелені, AOT `osx-arm64` 0 `IL[0-9]{4}`; виконати [quickstart.md](quickstart.md) на AOT-бінарнику і заповнити розділ «Фактичні результати»
+- [X] T024 Повний прогін: `dotnet test` і `ARV_PUBLISH_TEST=1 dotnet test` зелені, AOT `osx-arm64` 0 `IL[0-9]{4}`; виконати [quickstart.md](quickstart.md) на AOT-бінарнику і заповнити розділ «Фактичні результати»
 - [ ] T025 Оновити нотатки для паралельних сесій і закомітити все в гілку worktree
 
 ---
