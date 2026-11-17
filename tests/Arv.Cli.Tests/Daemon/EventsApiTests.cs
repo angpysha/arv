@@ -69,7 +69,6 @@ public sealed class EventsApiTests
         await CreateThreadAsync(d, sse);
 
         using var r = await d.PostJsonAsync("/api/threads/t1/comments", """{"body":"and this"}""");
-        RequireWriteEndpoints(r);
         Assert.AreEqual(HttpStatusCode.Created, r.Status, r.Body);
 
         await ExpectAsync(sse, "comment.created", """{"review":"r_1","thread":"t1","comment":2}""");
@@ -95,7 +94,6 @@ public sealed class EventsApiTests
         await CreateThreadAsync(d, sse);
 
         using var r = await d.PatchJsonAsync("/api/threads/t1", """{"status":"resolved"}""");
-        RequireWriteEndpoints(r);
         Assert.AreEqual(HttpStatusCode.OK, r.Status, r.Body);
 
         await ExpectAsync(sse, "thread.updated", """{"review":"r_1","thread":"t1","status":"resolved","is_lesson":false}""");
@@ -233,15 +231,5 @@ public sealed class EventsApiTests
         var frame = await sse.NextEventAsync(Wait);
         Assert.AreEqual(name, frame.Event, "data: " + frame.Data);
         Assert.AreEqual(data, frame.Data);
-    }
-
-    /// <summary>The REST write routes come from task T016; until it is merged they answer 404 <c>no_route</c>.</summary>
-    private static void RequireWriteEndpoints(ApiResponse r)
-    {
-        if (r.Status == HttpStatusCode.NotFound
-            && r.Body.Contains("\"no_route\"", StringComparison.Ordinal))
-        {
-            Assert.Inconclusive("REST write endpoints (T016) are not registered in this build.");
-        }
     }
 }

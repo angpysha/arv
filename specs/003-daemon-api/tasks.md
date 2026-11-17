@@ -88,8 +88,8 @@ description: "Task list for 003 daemon-api"
 
 **Independent Test**: підписка → `arv submit` окремим процесом → `round.created` ≤ 1 с.
 
-- [ ] T018 [P] [US4] src/Arv.Cli/Daemon/Events/EventHub.cs (`IHostedService`-цикл кожні 250 мс з `StoreChangeFeed`, підписники — обмежені `Channel<string>` на 128, переповнення → відключення, кадри JSON через `ApiJsonContext`) і src/Arv.Cli/Daemon/Events/EventStream.cs (`GET /api/events`: `retry: 2000`, `ready`, кадри, `: ping` після 15 с, токен `RequestAborted` + `ApplicationStopping`, R-SSE-1); інтервали — у `DaemonOptions` (тести можуть скоротити ping); реєстрація в `DaemonHost`
-- [ ] T019 [US4] tests/Arv.Cli.Tests/Daemon/EventsApiTests.cs: `ready` першим і заголовки; кожен з п'яти типів подій (зміни через REST і через `ReviewService` на іншому з'єднанні); `submit` окремим процесом `arv` → `round.created` < 1 с, 10 повторів (SC-004); два підписники отримують ту саму подію; ping при скороченому інтервалі; відключення підписника не ламає інших; зупинка демона закриває потік швидко (< 1 с). Залежить від T008, T018
+- [X] T018 [P] [US4] src/Arv.Cli/Daemon/Events/EventHub.cs (`IHostedService`-цикл кожні 250 мс з `StoreChangeFeed`, підписники — обмежені `Channel<string>` на 128, переповнення → відключення, кадри JSON через `ApiJsonContext`) і src/Arv.Cli/Daemon/Events/EventStream.cs (`GET /api/events`: `retry: 2000`, `ready`, кадри, `: ping` після 15 с, токен `RequestAborted` + `ApplicationStopping`, R-SSE-1); інтервали — у `DaemonOptions` (тести можуть скоротити ping); реєстрація в `DaemonHost`
+- [X] T019 [US4] tests/Arv.Cli.Tests/Daemon/EventsApiTests.cs: `ready` першим і заголовки; кожен з п'яти типів подій (зміни через REST і через `ReviewService` на іншому з'єднанні); `submit` окремим процесом `arv` → `round.created` < 1 с, 10 повторів (SC-004); два підписники отримують ту саму подію; ping при скороченому інтервалі; відключення підписника не ламає інших; зупинка демона закриває потік швидко (< 1 с). Залежить від T008, T018
 
 ---
 
