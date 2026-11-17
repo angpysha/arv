@@ -70,4 +70,31 @@ sqlite3 .arv/arv.db "UPDATE round SET verdict = 'approved' WHERE review_id = 1 A
 
 ## 4. Фактичні результати
 
-Заповнюється після реалізації.
+Прогін 2026-11-17, macOS arm64, .NET SDK 11.0.100, гілка `claude/005-agent-cli-2348f3`. Windows не
+перевірялася (перевірить CI після появи GitHub-репозиторію).
+
+| Перевірка | Результат |
+|---|---|
+| `dotnet test -p:ArvSkipWeb=true` | 715 тестів: 711 пройдено, 0 падінь, 4 пропуски (web без `web/dist` і publish без `ARV_PUBLISH_TEST`, як у 002) |
+| `ARV_PUBLISH_TEST=1 … PublishTests` | 2/2 пройдено, 0 збігів `IL[0-9]{4}` |
+| `dotnet publish src/Arv.Cli -c Release -r osx-arm64` | код 0, 0 збігів `IL[0-9]{4}`, бінарник 3,98 МБ; один рядок `warning` — нотатка `dsymutil` про debug map у `libRuntime.WorkstationGC.a` рантайму .NET, не MSBuild/AOT |
+| Фікстури TOON v4.4 (`ToonFixtureTests`) | 160/160 |
+| SC-002 (`WaitProcessTests`, 5 повторів × approved/changes_requested) | усі пройдено; затримка < 1 с від запису вердикту |
+| SC-003 | `wait --timeout 2` → код 3 за 2–3,5 с |
+| SC-006 | `reply`: медіана 65 мс (5 запусків debug-apphost); `wait`: < 200 мс CPU за 4 с очікування |
+
+Ручний сценарій §3 на AOT-бінарнику:
+
+- `submit` → `next: Run arv wait r_1 to block until the human verdict.`; `wait --timeout 0` → стан
+  `pending`, `next: No verdict yet. Run arv wait r_1 again.`, код 3.
+- Фоновий `wait --timeout 30` завершився одразу після `UPDATE` через `sqlite3` (в межах точності
+  вимірювання оболонкою) з кодом 2. Вивід — форма §4.3 з `note: See the thread`, рядком треду
+  `t1,blocking,a.txt,2,open,Why upper case?` і `next` у лапках (кома); `diff` з `arv show` —
+  ідентичні.
+- `reply t1 … --fixed` → `status: resolved`, `open: 0`, `next: Run arv submit -m <summary> to submit
+  the fixes.`
+- Другий `submit` → `round: 2` (`files: 4`, бо файли виводу сценарію `wait.out` тощо лежать у
+  робочому дереві тимчасового репозиторію й потрапили в знімок; це властивість сценарію, не
+  дефект).
+- `wait` після `approved` → `verdict: approved`, `threads: []`, `next: Approved. Commit without changing
+  files.`, код 0; `--format json wait` → той самий стан одним JSON-об'єктом.

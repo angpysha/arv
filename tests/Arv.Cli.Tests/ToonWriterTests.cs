@@ -193,6 +193,39 @@ public sealed class ToonWriterTests
 }
 
 [TestClass]
+public sealed class ToonWriterFacadeTests
+{
+    [TestMethod]
+    public void FieldWithToonValue_UsesTheFullEncoder()
+    {
+        var hook = new Arv.Cli.Output.Toon.ToonObject()
+            .Add("tool", Arv.Cli.Output.Toon.ToonValue.From("Bash"))
+            .Add("args", new Arv.Cli.Output.Toon.ToonArray().Add(Arv.Cli.Output.Toon.ToonValue.From("git")).Add(Arv.Cli.Output.Toon.ToonValue.From("commit")));
+
+        var toon = new ToonWriter().Field("allowed", false).Field("hook", hook).Field("next", "Run arv submit.").ToString();
+
+        Assert.AreEqual("allowed: false\nhook:\n  tool: Bash\n  args[2]: git,commit\nnext: Run arv submit.\n", toon);
+    }
+
+    [TestMethod]
+    [DataRow("1st")]
+    [DataRow(".hidden")]
+    [DataRow("a-b")]
+    public void KeyThatNeedsQuotes_Throws(string key)
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => new ToonWriter().Field(key, "x"));
+        Assert.ThrowsExactly<ArgumentException>(() => new ToonWriter().Table("t", [key], [["x"]]));
+    }
+
+    [TestMethod]
+    public void UnpairedSurrogate_Throws()
+    {
+        var bad = "a" + '\uD800';
+        Assert.ThrowsExactly<ArgumentException>(() => new ToonWriter().Field("v", bad).ToString());
+    }
+}
+
+[TestClass]
 public sealed class NextHintsTests
 {
     [TestMethod]

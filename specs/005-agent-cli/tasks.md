@@ -24,7 +24,7 @@ description: "Task list for 005 agent-cli"
 
 ## Phase 1: Setup
 
-- [ ] T001 [P] Перенести фікстури TOON v4.4 (тег `v4.4.0`, коміт `d09c3d33`): 9 файлів `tests/fixtures/encode/*.json` → `tests/Arv.Cli.Tests/Toon/Fixtures/`, плюс `LICENSE` (MIT) і `README.md` з джерелом і комітом; додати їх у `tests/Arv.Cli.Tests/Arv.Cli.Tests.csproj` як `None` з `CopyToOutputDirectory=PreserveNewest` (R-TOON-4)
+- [X] T001 [P] Перенести фікстури TOON v4.4 (тег `v4.4.0`, коміт `d09c3d33`): 9 файлів `tests/fixtures/encode/*.json` → `tests/Arv.Cli.Tests/Toon/Fixtures/`, плюс `LICENSE` (MIT) і `README.md` з джерелом і комітом; додати їх у `tests/Arv.Cli.Tests/Arv.Cli.Tests.csproj` як `None` з `CopyToOutputDirectory=PreserveNewest` (R-TOON-4)
 - [X] T002 [P] Додати `src/Arv.Cli/Output/ExitCodes.cs` (`Ok=0`, `Error=1`, `ChangesRequested=2`, `Timeout=3`); `ShowCommand.ExitChangesRequested` лишити, але через `ExitCodes.ChangesRequested`
 
 ## Phase 2: Foundational (блокує US1 і зміни виводу)
@@ -62,18 +62,18 @@ description: "Task list for 005 agent-cli"
 **Goal**: енкодер TOON v4.4 (FR-001…FR-006), `ToonWriter` — фасад без зміни виводу.
 **Independent test**: 160/160 фікстур; тести 002 `ToonWriterTests` і виводу `submit`/`show` без змін.
 
-- [ ] T016 [P] [US3] `src/Arv.Cli/Output/Toon/ToonValue.cs` (`ToonValue`, `ToonPrimitive`, `ToonObject`, `ToonArray`), `ToonOptions.cs`, `ToonNumber.cs` (канонічні числа §2: `long`; `double` — NaN/∞ → null, -0 → 0, розгортання експоненти в `[1e-6, 1e21)`, інакше `1e-7`/`1e+21`)
-- [ ] T017 [US3] `src/Arv.Cli/Output/Toon/ToonEncoder.cs`: ключі §7.3, рядки §7.2/§7.1 (роздільник документа, U+FEFF для кореня, непарний сурогат → помилка), поля, keyed tabular §9.5, inline §9.1, tabular з вкладеними групами §9.3, list form §9.4 і §10 (перше поле на рядку з дефісом, d+1/d+2), масиви в масивах §9.2 (`- [0]:`), корінь (об'єкт, масив, примітив), роздільники `\t`/`|` у заголовках, `IndentSize`; без кінцевого `\n`
-- [ ] T018 [US3] Тести `tests/Arv.Cli.Tests/Toon/ToonFixtureTests.cs` (файл+індекс як ім'я, `minSpecVersion` > 4.4 — пропуск, мета 160/160) і `tests/Arv.Cli.Tests/Toon/ToonEncoderTests.cs` (непарний сурогат, дублікат ключа, експонентні числа, NaN, -0, `long.MinValue`, порожні корені, ключ з цифрою)
-- [ ] T019 [US3] `src/Arv.Cli/Output/ToonWriter.cs` → фасад над `ToonEncoder` (R-TOON-5): ті самі методи, суворі ключі `^[A-Za-z_][A-Za-z0-9_.]*$`, `ToString()` = документ + `\n`, новий `Field(string, ToonValue)`; `ToonCell` без змін; `tests/Arv.Cli.Tests/ToonWriterTests.cs` — наявні тести без змін + `Field(ToonValue)` і ключ з цифрою → `ArgumentException`
+- [X] T016 [P] [US3] `src/Arv.Cli/Output/Toon/ToonValue.cs` (`ToonValue`, `ToonPrimitive`, `ToonObject`, `ToonArray`), `ToonOptions.cs`, `ToonNumber.cs` (канонічні числа §2: `long`; `double` — NaN/∞ → null, -0 → 0, розгортання експоненти в `[1e-6, 1e21)`, інакше `1e-7`/`1e+21`)
+- [X] T017 [US3] `src/Arv.Cli/Output/Toon/ToonEncoder.cs`: ключі §7.3, рядки §7.2/§7.1 (роздільник документа, U+FEFF для кореня, непарний сурогат → помилка), поля, keyed tabular §9.5, inline §9.1, tabular з вкладеними групами §9.3, list form §9.4 і §10 (перше поле на рядку з дефісом, d+1/d+2), масиви в масивах §9.2 (`- [0]:`), корінь (об'єкт, масив, примітив), роздільники `\t`/`|` у заголовках, `IndentSize`; без кінцевого `\n`
+- [X] T018 [US3] Тести `tests/Arv.Cli.Tests/Toon/ToonFixtureTests.cs` (файл+індекс як ім'я, `minSpecVersion` > 4.4 — пропуск, мета 160/160) і `tests/Arv.Cli.Tests/Toon/ToonEncoderTests.cs` (непарний сурогат, дублікат ключа, експонентні числа, NaN, -0, `long.MinValue`, порожні корені, ключ з цифрою)
+- [X] T019 [US3] `src/Arv.Cli/Output/ToonWriter.cs` → фасад над `ToonEncoder` (R-TOON-5): ті самі методи, суворі ключі `^[A-Za-z_][A-Za-z0-9_.]*$`, `ToString()` = документ + `\n`, новий `Field(string, ToonValue)`; `ToonCell` без змін; `tests/Arv.Cli.Tests/ToonWriterTests.cs` — наявні тести без змін + `Field(ToonValue)` і ключ з цифрою → `ArgumentException`
 
 ## Phase 6: Polish
 
 - [X] T020 [P] `tests/Arv.Cli.Tests/AgentLoopTests.cs` (SC-007): `submit` → тред людини і `changes_requested` (ядро) → `wait` (2) → `reply --fixed` → `submit` → `approved` → `wait` (0), через процес `arv`
 - [X] T021 [P] `tests/Arv.Cli.Tests/WorkTreeUntouchedTests.cs`: + `wait --timeout 0` і `reply` не змінюють робоче дерево, індекс, HEAD і refs (SC-004 002)
 - [X] T022 [P] Документація спільних контрактів: `specs/002-review-core/contracts/core-api.md` (+ `Reply`, `ReplyResult`, позначка 005), `specs/002-review-core/contracts/cli.md` (позначка: остаточні `next` і `note` — у 005 contracts/cli.md)
-- [ ] T023 Повний прогін: `dotnet test -p:ArvSkipWeb=true`, `ARV_PUBLISH_TEST=1 dotnet test -p:ArvSkipWeb=true`, `dotnet publish src/Arv.Cli -c Release -r osx-arm64` з підрахунком `IL[0-9]{4}` = 0
-- [ ] T024 Пройти quickstart.md §3 на AOT-бінарнику і заповнити «Фактичні результати»; нотатка `005-progress.md` у спільній теці сесій; коміт у гілку worktree
+- [X] T023 Повний прогін: `dotnet test -p:ArvSkipWeb=true`, `ARV_PUBLISH_TEST=1 dotnet test -p:ArvSkipWeb=true`, `dotnet publish src/Arv.Cli -c Release -r osx-arm64` з підрахунком `IL[0-9]{4}` = 0
+- [X] T024 Пройти quickstart.md §3 на AOT-бінарнику і заповнити «Фактичні результати»; нотатка `005-progress.md` у спільній теці сесій; коміт у гілку worktree
 
 ## Dependencies
 
