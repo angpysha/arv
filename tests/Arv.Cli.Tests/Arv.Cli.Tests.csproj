@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Arv.Core.Tests\TestSupport\TempGitRepo.cs" Link="TestSupport\TempGitRepo.cs" />
+    <Compile Include="..\Arv.Core.Tests\TestSupport\GateRepo.cs" Link="TestSupport\GateRepo.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Arv.Cli\Arv.Cli.csproj" />

@@ -17,6 +17,8 @@ public static class CommandRegistry
 {
     public static IReadOnlyList<ICommand> All { get; } =
     [
+        new GateCommand(),
+        new InitCommand(),
         new ShowCommand(),
         new SubmitCommand(),
     ];
