@@ -20,6 +20,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Arv.Core\Arv.Core.csproj" />
     <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" Version="11.0.0" />
+    <!-- 003: ASP.NET Core shared framework for the daemon (docs/plan.md §2, research R-HOST-1). -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>
