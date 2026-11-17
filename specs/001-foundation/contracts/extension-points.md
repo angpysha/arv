@@ -107,6 +107,8 @@ public sealed class ArvStore : IDisposable
   мають вигляд `refs/arv/<store_key>/r_<id>/<n>` (`docs/plan.md` §4.2).
 - (002) `ArvException` більше не `sealed`: від нього походить `ReviewException`.
 
+- (003) `.arv/.gitignore` містить `arv.db`, `arv.db-wal`, `arv.db-shm`, `daemon.*`; `Open` дописує
+  відсутні рядки в наявний файл, решту рядків не змінює. 006 (`arv init`) не переписує його цілком.
 - Провайдер SQLite вибирається один раз у статичному ініціалізаторі сховища (R-SQL-1).
 - Нова міграція: лише новий файл `src/Arv.Core/Storage/Migrations/NNNN_<назва>.sql`, де `NNNN` —
   цільова версія. Він вкладається автоматично (`LogicalName`
@@ -128,7 +130,9 @@ public static class EmbeddedWeb
 }
 ```
 
-Спека 003 передає `EmbeddedWeb.Files` у `UseStaticFiles`.
+Спека 003 передає `EmbeddedWeb.Files` у `UseStaticFiles` (`src/Arv.Cli/Daemon/StaticWeb.cs`, через
+`DaemonOptions.WebFiles`). `Arv.Cli.csproj` (003) має `<FrameworkReference Include="Microsoft.AspNetCore.App" />`;
+хост демона живе в `src/Arv.Cli/Daemon/`.
 
 ## 6. Тестова інфраструктура (`tests/`)
 

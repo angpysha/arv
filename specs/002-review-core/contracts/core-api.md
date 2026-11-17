@@ -112,6 +112,15 @@ public sealed class ReviewService
 
 public sealed record SubmitResult(ReviewId Review, int Round, int FilesChanged, bool Unchanged, bool CreatedReview);
 
+// (003) додаткові операції читання й виявлення змін, specs/003-daemon-api/contracts/core-api-additions.md
+public sealed record ReviewSummary(Review Review, Round LatestRound, int OpenThreads);
+// ReviewService.List(): IReadOnlyList<ReviewSummary> — усі рев'ю, id спадно, одна read-транзакція
+// ReviewService.GetThread(ThreadId): ThreadView — NotFound, якщо треда немає
+public enum StoreChangeKind { ReviewStatus, RoundCreated, VerdictChanged, ThreadUpdated, CommentCreated }
+public sealed record StoreChange(StoreChangeKind Kind, ReviewId Review, int? Round, ThreadId? Thread, long? Comment,
+    ReviewStatus? ReviewStatus, Verdict? Verdict, ThreadStatus? ThreadStatus, bool? IsLesson);
+public sealed class StoreChangeFeed : IDisposable { StoreChangeFeed(ArvStore store); IReadOnlyList<StoreChange> Poll(); }
+
 public enum ReviewErrorKind { NotFound, Invalid, Conflict }
 public sealed class ReviewException : ArvException { public ReviewErrorKind Kind { get; } }
 ```
