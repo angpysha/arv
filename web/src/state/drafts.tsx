@@ -26,6 +26,13 @@ export function DraftsProvider({ children }: { children: ReactNode }) {
   return <DraftsContext.Provider value={api.current}>{children}</DraftsContext.Provider>
 }
 
+/** Read-only access to all drafts (e.g. keep a thread visible while it has an unsent reply). */
+export function useDraftPeek(): (key: string) => string {
+  const ctx = useContext(DraftsContext)
+  if (!ctx) throw new Error('useDraftPeek outside DraftsProvider')
+  return ctx.get
+}
+
 /** `useState` backed by the drafts store: the value survives remounts of the form. */
 export function useDraft(key: string): [string, (value: string) => void, () => void] {
   const ctx = useContext(DraftsContext)

@@ -59,7 +59,7 @@ export function ReviewHeader({
           )}
         </div>
 
-        <div className="lg:w-[360px] lg:shrink-0">
+        <div className="lg:w-[380px] lg:shrink-0">
           {readOnly ? (
             <p className="rounded-lg bg-zinc-50 p-3 text-sm text-zinc-500 dark:bg-zinc-800/60 dark:text-zinc-400">
               This review is closed. Everything is read-only.

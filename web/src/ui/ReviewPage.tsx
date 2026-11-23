@@ -3,7 +3,8 @@ import { addComment, ApiError, createThread, getRoundDiff, patchThread, setVerdi
 import type { Side, ThreadStatus, ThreadType, Verdict } from '../api/types'
 import type { View } from '../lib/route'
 import { canComment, commentBlockMessage, placeThreads } from '../lib/placement'
-import { filterThreads, type ThreadFilter } from '../lib/threads'
+import { matchesFilter, type ThreadFilter } from '../lib/threads'
+import { useDraftPeek } from '../state/drafts'
 import { useLiveRefetch } from '../state/live'
 import { useRouter } from '../state/router'
 import { useDiff, useResource, useReviewState } from '../state/useApi'
@@ -75,10 +76,11 @@ export function ReviewPage({ id, view }: { id: string; view: View }) {
   const readOnly = review?.status === 'closed'
   const threads = state.data?.threads ?? []
 
-  const placement = useMemo(
-    () => (diff.data && state.data ? placeThreads(diff.data, filterThreads(threads, filter), rounds) : null),
-    [diff.data, state.data, filter, threads, rounds],
-  )
+  // A thread with an unsent reply stays visible even if it no longer matches the filter (e.g. the
+  // agent resolved it while the human was typing), so the draft is never hidden (FR-031).
+  const peekDraft = useDraftPeek()
+  const visibleThreads = threads.filter((t) => matchesFilter(t, filter) || peekDraft(`reply:${t.id}`).trim() !== '')
+  const placement = diff.data && state.data ? placeThreads(diff.data, visibleThreads, rounds) : null
 
   // Writes: on success re-read the state (the event will come too, harmlessly); on conflict the
   // review was closed meanwhile, so re-read to switch to read-only. Errors are re-thrown so the

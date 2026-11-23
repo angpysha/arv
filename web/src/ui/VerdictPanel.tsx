@@ -86,7 +86,7 @@ export function VerdictPanel({
 
       {error && <div className="mt-2"><InlineError message={error} /></div>}
 
-      <div className="mt-2 grid grid-cols-2 gap-2">
+      <div className="mt-2 grid grid-cols-2 gap-2 [&>button]:whitespace-nowrap">
         <Button
           variant="warning"
           disabled={busy !== null}
