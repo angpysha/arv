@@ -73,3 +73,18 @@ export const IconRefresh = (p: IconProps) => (
 export const IconLogo = (p: IconProps) => (
   <svg {...base({ ...p, strokeWidth: 2.2 })}><path d="M4 7h10M4 12h16M4 17h7" /><circle cx="18" cy="7" r="2" /><circle cx="15" cy="17" r="2" /></svg>
 )
+export const IconPlus = (p: IconProps) => (
+  <svg {...base(p)}><path d="M12 5v14M5 12h14" /></svg>
+)
+export const IconBot = (p: IconProps) => (
+  <svg {...base(p)}><rect x="4" y="8" width="16" height="12" rx="3" /><path d="M12 4v4M9 13v1M15 13v1M9.5 17h5" /></svg>
+)
+export const IconReply = (p: IconProps) => (
+  <svg {...base(p)}><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 6 6v5" /></svg>
+)
+export const IconRotate = (p: IconProps) => (
+  <svg {...base(p)}><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+)
+export const IconFileBinary = (p: IconProps) => (
+  <svg {...base(p)}><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Z" /><path d="M14 3v5h5" /><rect x="8" y="12" width="3" height="5" rx="1" /><path d="M14 12h1.5v5M14 17h3" /></svg>
+)
