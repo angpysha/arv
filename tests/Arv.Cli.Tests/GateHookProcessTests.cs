@@ -189,7 +189,7 @@ public sealed class GateHookProcessTests
 
         StringAssert.StartsWith(
             AssertDeny(result),
-            "arv gate: the commit would not contain exactly the approved state of review r_1 round 1.",
+            "arv gate: files changed since review r_1 round 1 was approved.",
             StringComparison.Ordinal);
     }
 

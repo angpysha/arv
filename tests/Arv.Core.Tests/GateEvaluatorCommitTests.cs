@@ -357,7 +357,7 @@ public sealed class GateEvaluatorCommitTests
     }
 
     [TestMethod]
-    public void Commit_AllAfterFileChanged_IsCommitMismatch() // US1-2
+    public void Commit_AllAfterFileChanged_IsFilesChanged() // US1-2: the work-tree check runs first
     {
         using var repo = new GateRepo();
         repo.Temp.WriteFile("README.md", "# approved\n");
@@ -367,7 +367,7 @@ public sealed class GateEvaluatorCommitTests
 
         var decision = GateEvaluator.Evaluate(repo.Repo, repo.Git, GateTestKit.Commit(repo, all: true));
 
-        GateTestKit.AssertSame(GateReasons.CommitMismatch(repo.Last!.Review, 1), decision);
+        GateTestKit.AssertSame(GateReasons.FilesChanged(repo.Last!.Review, 1), decision);
     }
 
     [TestMethod]

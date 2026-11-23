@@ -170,16 +170,18 @@ public static class GateEvaluator
             return notApproved;
         }
 
+        // Both must hold (FR-011). The work-tree check goes first: when files changed after approval,
+        // "submit again" is the actionable reason, not "stage everything".
         var approved = state!;
+        if (!string.Equals(Snapshotter.ComputeTree(repo, git), approved.Tree, StringComparison.Ordinal))
+        {
+            return GateReasons.FilesChanged(approved.Review, approved.Round);
+        }
+
         var predicted = TreeNormalizer.PredictCommitTree(repo, git, commit.PrecedingAdds, commit.All);
         if (!string.Equals(predicted, approved.Tree, StringComparison.Ordinal))
         {
             return GateReasons.CommitMismatch(approved.Review, approved.Round);
-        }
-
-        if (!string.Equals(Snapshotter.ComputeTree(repo, git), approved.Tree, StringComparison.Ordinal))
-        {
-            return GateReasons.FilesChanged(approved.Review, approved.Round);
         }
 
         return GateDecision.Open(approved.Review.Format(), approved.Round);
