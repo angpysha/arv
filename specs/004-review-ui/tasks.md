@@ -32,8 +32,8 @@ API: [rest-api.md](../003-daemon-api/contracts/rest-api.md), [events.md](../003-
 
 ## Phase 1: Setup
 
-- [ ] T001 Додати devDependencies `tailwindcss@4.3.5`, `@tailwindcss/vite@4.3.5`, `vitest@5.1.0` (точні версії) у web/package.json і web/package-lock.json (`npm install -E`), скрипт `"test": "vitest run"`; переконатися, що lock містить нативні пакети всіх платформ (`@tailwindcss/oxide-win32-x64-msvc` тощо) (R-STYLE-1, R-TEST-1)
-- [ ] T002 Оновити web/vite.config.ts: `base: '/'` (R-ROUTE-1), плагін `tailwindcss()`, dev-проксі `/api` → `http://127.0.0.1:${process.env.ARV_PORT ?? 7878}` з `changeOrigin: true` і переписаним `Origin` (R-DEV-1, ui-routes.md), `test: { environment: 'node', include: ['src/**/*.test.ts'] }`; web/src/index.css з `@import "tailwindcss";`, токени теми (`@theme`), системні шрифти, темна тема за `prefers-color-scheme`; web/index.html — заголовок `arv`, `<meta name="color-scheme" content="light dark">`
+- [X] T001 Додати devDependencies `tailwindcss@4.3.5`, `@tailwindcss/vite@4.3.5`, `vitest@5.1.0` (точні версії) у web/package.json і web/package-lock.json (`npm install -E`), скрипт `"test": "vitest run"`; переконатися, що lock містить нативні пакети всіх платформ (`@tailwindcss/oxide-win32-x64-msvc` тощо) (R-STYLE-1, R-TEST-1)
+- [X] T002 Оновити web/vite.config.ts: `base: '/'` (R-ROUTE-1), плагін `tailwindcss()`, dev-проксі `/api` → `http://127.0.0.1:${process.env.ARV_PORT ?? 7878}` з `changeOrigin: true` і переписаним `Origin` (R-DEV-1, ui-routes.md), `test: { environment: 'node', include: ['src/**/*.test.ts'] }`; web/src/index.css з `@import "tailwindcss";`, токени теми (`@theme`), системні шрифти, темна тема за `prefers-color-scheme`; web/index.html — заголовок `arv`, `<meta name="color-scheme" content="light dark">`
 
 ---
 

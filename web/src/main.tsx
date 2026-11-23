@@ -1,9 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import './index.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <h1>arv</h1>
-    <p>UI coming in spec 004</p>
+    <main className="p-8 font-sans">
+      <h1 className="text-2xl font-semibold">arv</h1>
+    </main>
   </StrictMode>,
 )
