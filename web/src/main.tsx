@@ -1,11 +1,19 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import { DraftsProvider } from './state/drafts'
+import { EventsProvider } from './state/events'
+import { RouterProvider } from './state/router'
+import { App } from './ui/App'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <main className="p-8 font-sans">
-      <h1 className="text-2xl font-semibold">arv</h1>
-    </main>
+    <RouterProvider>
+      <EventsProvider>
+        <DraftsProvider>
+          <App />
+        </DraftsProvider>
+      </EventsProvider>
+    </RouterProvider>
   </StrictMode>,
 )
