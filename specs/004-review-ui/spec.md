@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-23
 
-**Status**: Draft
+**Status**: Approved (контрольна точка 1 пройдена 2026-11-23)
 
 **Input**: User description: "004 review-ui (docs/plan.md §5): список рев'ю, diff з inline-коментарями і типами тредів (blocking/suggestion/question/nit), позначка «урок», вердикт, перемикання раундів і interdiff, живі оновлення через SSE. Будується на контрактах specs/003-daemon-api/contracts (REST, SSE). Готово, коли людина проходить повний цикл у браузері без CLI: агент робить arv submit, людина в arv serve коментує і ставить вердикт, агент бачить це в arv show/wait."
 
