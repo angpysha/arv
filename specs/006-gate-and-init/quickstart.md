@@ -66,8 +66,9 @@ git push origin feature        # без апруву → відхилено з a
 
 ### Автоматичні перевірки (2026-11-23, macOS arm64, git 2.49)
 
-- `dotnet test -p:ArvSkipWeb=true` з `ARV_PUBLISH_TEST=1`: 1575 тестів, 0 падінь, 2 пропущено (лише
-  Windows: `WindowsDriveDirectories`, `PathProbe_Windows_UsesPathExt`). AOT-публікація osx-arm64 —
+- `dotnet test -p:ArvSkipWeb=true` з `ARV_PUBLISH_TEST=1` (фінальний код, після злиття `main`):
+  1592 тести, 0 падінь, 4 пропущено (лише Windows: `WindowsDriveDirectories`,
+  `PathProbe_Windows_UsesPathExt`; без `ARV_PERF_TEST`: два тести SC-004). AOT-публікація osx-arm64 —
   0 IL-попереджень.
 - `ARV_PERF_TEST=1` (SC-004, AOT): хук без gated-дії — медіана 3,6 мс (3,2–4,5), `.arv/` не створено;
   рішення для commit на 1 000 файлів — 207 мс.
