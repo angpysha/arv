@@ -46,11 +46,13 @@ API: [rest-api.md](../003-daemon-api/contracts/rest-api.md), [events.md](../003-
 - [X] T007 [P] Вибір рядків у web/src/lib/selection.ts + web/src/lib/selection.test.ts (R-SEL-1): `lineSide(line, gutter)`, `selectRange(hunkIndex, lines, anchor, target, mode)` → `{side, line_start, line_end}` або відмова з причиною (інший ханк, інша сторона, рядок без номера на стороні, `old` в interdiff); діапазон у зворотному порядку нормалізується; рядки без номера на стороні пропускаються
 - [X] T008 [P] Розміщення тредів у web/src/lib/placement.ts + web/src/lib/placement.test.ts (R-PLACE-1, data-model.md): `placeThreads(diff, threads, rounds, view)` → `byFile` (`path` → `"side:line"` → треди за id) і `outside`; позначка «from round N»; interdiff (`new` за новою стороною, `old` → outside); `old` у раунді `n` для треда раунду `k` лише за однакового `base_sha`; шляхи з `\` і `/` — без нормалізації; `canComment(file, view)` з причинами (binary, too large, без ханків, `old` в interdiff)
 - [X] T009 [P] Треди й події в web/src/lib/threads.ts + web/src/lib/threads.test.ts (`threadCounts` за типами, уроки, розв'язані; `filterThreads(filter)`; `hasOpenBlocking`) і web/src/lib/refetch.ts + web/src/lib/refetch.test.ts (`planRefetch(event, route)` → `{list, state, diff, notice}` за R-SSE-1/FR-029–030; `createCoalescer(delayMs, run)`, який зливає пачку в один виклик, з тестом на фейкових таймерах vitest)
-- [ ] T010 Події в web/src/api/events.ts (R-SSE-1): один `EventSource('/api/events')`, стан `connecting|live|offline`, `ready` → `onReady`, розбір `data` JSON з ігноруванням невідомих типів/ключів і битих кадрів, підписка/відписка; React-обгортка `EventsProvider`/`useEvents` у web/src/state/events.tsx
-- [ ] T011 Стан і навігація: web/src/state/router.tsx (`RouterProvider`, `useRoute`, `navigate(route, {replace})`, `<Link>` з перехопленням кліку без модифікаторів, `popstate`), web/src/state/useApi.ts (`useReviewList`, `useReviewState(id)`, `useDiff(id, view)` з номерами запитів, `refetch`, станами `loading|ready|error` і збереженням попередніх даних під час перечитування), web/src/state/drafts.tsx (`DraftsProvider`, `useDraft(key)`)
-- [ ] T012 Каркас UI: web/src/main.tsx (провайдери), web/src/ui/App.tsx (перемикання екранів за маршрутом), web/src/ui/Layout.tsx (верхня панель: `arv`, хлібні крихти, індикатор з'єднання), web/src/ui/ConnectionBanner.tsx (FR-032), web/src/ui/ErrorView.tsx (not found / помилка API з `message` і «Retry»), web/src/ui/badges.tsx (статус рев'ю, вердикт, тип треда, статус треда, урок — текст + колір + значок), web/src/ui/icons.tsx (inline SVG)
+- [X] T010 Події в web/src/api/events.ts (R-SSE-1): один `EventSource('/api/events')`, стан `connecting|live|offline`, `ready` → `onReady`, розбір `data` JSON з ігноруванням невідомих типів/ключів і битих кадрів, підписка/відписка; React-обгортка `EventsProvider`/`useEvents` у web/src/state/events.tsx
+- [X] T011 Стан і навігація: web/src/state/router.tsx (`RouterProvider`, `useRoute`, `navigate(route, {replace})`, `<Link>` з перехопленням кліку без модифікаторів, `popstate`), web/src/state/useApi.ts (`useReviewList`, `useReviewState(id)`, `useDiff(id, view)` з номерами запитів, `refetch`, станами `loading|ready|error` і збереженням попередніх даних під час перечитування), web/src/state/drafts.tsx (`DraftsProvider`, `useDraft(key)`)
+- [X] T012 Каркас UI: web/src/main.tsx (провайдери), web/src/ui/App.tsx (перемикання екранів за маршрутом), web/src/ui/Layout.tsx (верхня панель: `arv`, хлібні крихти, індикатор з'єднання), web/src/ui/ConnectionBanner.tsx (FR-032), web/src/ui/ErrorView.tsx (not found / помилка API з `message` і «Retry»), web/src/ui/badges.tsx (статус рев'ю, вердикт, тип треда, статус треда, урок — текст + колір + значок), web/src/ui/icons.tsx (inline SVG)
 
 **Checkpoint**: `npm run build` і `npm test` зелені, порожній застосунок відкривається через `arv serve`.
+
+_Примітка реалізації_: `ConnectionBanner` живе в web/src/ui/Layout.tsx; спільні кнопки й стани — web/src/ui/kit.tsx; підписка на події екрана — web/src/state/live.ts; фільтр і лічильники тредів — web/src/ui/ThreadSummary.tsx; допоміжна чиста логіка diff — web/src/lib/diffRows.ts (+ тест).
 
 ---
 
@@ -60,10 +62,10 @@ API: [rest-api.md](../003-daemon-api/contracts/rest-api.md), [events.md](../003-
 
 **Independent Test**: `submit` зі зміненим, новим, видаленим, перейменованим, бінарним і CRLF-файлом → `arv serve` → список і diff (quickstart, кроки 1–2).
 
-- [ ] T013 [P] [US1] Екран списку web/src/ui/ReviewListPage.tsx (FR-006, FR-007): картки/рядки рев'ю (id, `branch → target`, статус, раунд і вердикт, підсумок, відносний час, відкриті треди), порожній стан з `arv submit`, перехід у рев'ю
-- [ ] T014 [US1] Екран рев'ю web/src/ui/ReviewPage.tsx + web/src/ui/ReviewHeader.tsx (FR-008): шапка (гілка → ціль, статус, раунд, вердикт і примітка, підсумок, короткі sha), завантаження стану й diff за `view`, помилки (`not_found` рев'ю/раунду/знімка — diff недоступний, треди видно), режим лише для читання для `closed` (FR-005)
-- [ ] T015 [P] [US1] Перелік файлів web/src/ui/FileList.tsx (FR-008): шлях (`old_path → path` для renamed), статус, `+N −M`, позначки binary/too large/mode, лічильник відкритих тредів, перехід до файлу (якір), липка колонка на широкому екрані
-- [ ] T016 [US1] Diff файлу web/src/ui/FileDiff.tsx, web/src/ui/DiffTable.tsx, web/src/ui/DiffRow.tsx (FR-009–FR-012, R-CRLF-1, R-PERF-1): заголовок файлу зі згортанням, пояснення для binary/too large/порожнього/лише режиму, ханки із заголовком `@@ -a,b +c,d @@ header`, рядки з двома гуттерами, знаком `+`/`−`/` `, текстом у `white-space: pre`, `tab-size: 4`, бейджами `CRLF` і `no newline at end`, горизонтальна прокрутка; `content-visibility: auto`; файли > 1 500 рядків diff типово згорнуті; порожній diff — пояснення
+- [X] T013 [P] [US1] Екран списку web/src/ui/ReviewListPage.tsx (FR-006, FR-007): картки/рядки рев'ю (id, `branch → target`, статус, раунд і вердикт, підсумок, відносний час, відкриті треди), порожній стан з `arv submit`, перехід у рев'ю
+- [X] T014 [US1] Екран рев'ю web/src/ui/ReviewPage.tsx + web/src/ui/ReviewHeader.tsx (FR-008): шапка (гілка → ціль, статус, раунд, вердикт і примітка, підсумок, короткі sha), завантаження стану й diff за `view`, помилки (`not_found` рев'ю/раунду/знімка — diff недоступний, треди видно), режим лише для читання для `closed` (FR-005)
+- [X] T015 [P] [US1] Перелік файлів web/src/ui/FileList.tsx (FR-008): шлях (`old_path → path` для renamed), статус, `+N −M`, позначки binary/too large/mode, лічильник відкритих тредів, перехід до файлу (якір), липка колонка на широкому екрані
+- [X] T016 [US1] Diff файлу web/src/ui/FileDiff.tsx, web/src/ui/DiffTable.tsx, web/src/ui/DiffRow.tsx (FR-009–FR-012, R-CRLF-1, R-PERF-1): заголовок файлу зі згортанням, пояснення для binary/too large/порожнього/лише режиму, ханки із заголовком `@@ -a,b +c,d @@ header`, рядки з двома гуттерами, знаком `+`/`−`/` `, текстом у `white-space: pre`, `tab-size: 4`, бейджами `CRLF` і `no newline at end`, горизонтальна прокрутка; `content-visibility: auto`; файли > 1 500 рядків diff типово згорнуті; порожній diff — пояснення
 
 **Checkpoint**: US1 перевіряється в браузері через `arv serve`.
 
@@ -75,9 +77,9 @@ API: [rest-api.md](../003-daemon-api/contracts/rest-api.md), [events.md](../003-
 
 **Independent Test**: створити два треди в UI, відповісти, розв'язати → `arv show` показує правильний відкритий тред.
 
-- [ ] T017 [US2] Вибір і форма в web/src/ui/DiffTable.tsx / web/src/ui/DiffRow.tsx: номери рядків — кнопки (клік — рядок, Shift+клік або Shift+Enter — діапазон через `selectRange`), підсвітка вибору, відмова з підказкою; web/src/ui/NewThreadForm.tsx під `line_end` (FR-013, FR-014): вибір типу (типово `suggestion`), textarea з чернеткою `useDraft`, Ctrl/Cmd+Enter — надіслати, Esc — скасувати з підтвердженням, якщо текст непорожній; надсилання `createThread` з `round` за FR-015; помилка показує `message`, текст лишається
-- [ ] T018 [US2] Картки тредів web/src/ui/ThreadCard.tsx + web/src/ui/ReplyForm.tsx (FR-016–FR-018): тип, статус, раунд створення (позначка «from round N» для іншого раунду), коментарі за id з автором `human`/`agent` (різний вигляд), відносним часом і текстом із збереженням переносів; відповідь; Resolve/Reopen; розв'язані згорнуті; підсвітка діапазону на наведення/розгортання; розміщення під рядками через `placeThreads`
-- [ ] T019 [US2] Підсумки й фільтр тредів у web/src/ui/ReviewHeader.tsx (або web/src/ui/ThreadSummary.tsx) (FR-021): кількість відкритих за типами, уроки, розв'язані; фільтр `open|resolved|lessons|all`, який впливає на показ карток у diff і в переліку поза diff
+- [X] T017 [US2] Вибір і форма в web/src/ui/DiffTable.tsx / web/src/ui/DiffRow.tsx: номери рядків — кнопки (клік — рядок, Shift+клік або Shift+Enter — діапазон через `selectRange`), підсвітка вибору, відмова з підказкою; web/src/ui/NewThreadForm.tsx під `line_end` (FR-013, FR-014): вибір типу (типово `suggestion`), textarea з чернеткою `useDraft`, Ctrl/Cmd+Enter — надіслати, Esc — скасувати з підтвердженням, якщо текст непорожній; надсилання `createThread` з `round` за FR-015; помилка показує `message`, текст лишається
+- [X] T018 [US2] Картки тредів web/src/ui/ThreadCard.tsx + web/src/ui/ReplyForm.tsx (FR-016–FR-018): тип, статус, раунд створення (позначка «from round N» для іншого раунду), коментарі за id з автором `human`/`agent` (різний вигляд), відносним часом і текстом із збереженням переносів; відповідь; Resolve/Reopen; розв'язані згорнуті; підсвітка діапазону на наведення/розгортання; розміщення під рядками через `placeThreads`
+- [X] T019 [US2] Підсумки й фільтр тредів у web/src/ui/ReviewHeader.tsx (або web/src/ui/ThreadSummary.tsx) (FR-021): кількість відкритих за типами, уроки, розв'язані; фільтр `open|resolved|lessons|all`, який впливає на показ карток у diff і в переліку поза diff
 
 **Checkpoint**: US1+US2 — людина коментує в браузері, агент бачить у `arv show`.
 
@@ -89,7 +91,7 @@ API: [rest-api.md](../003-daemon-api/contracts/rest-api.md), [events.md](../003-
 
 **Independent Test**: `arv wait` у фоні → `changes_requested` в UI → `wait` дає код 2; новий раунд → `approved` → код 0.
 
-- [ ] T020 [US3] web/src/ui/VerdictPanel.tsx (FR-023–FR-025): для останнього раунду незакритого рев'ю — поточний вердикт, кнопки Approve / Request changes, примітка (чернетка `verdict:<id>`), діалог підтвердження при відкритих `blocking` з їх кількістю; для інших раундів і закритого рев'ю — лише читання; після запису — перечитування; `invalid` (раунд уже не останній) → перечитати і показати причину
+- [X] T020 [US3] web/src/ui/VerdictPanel.tsx (FR-023–FR-025): для останнього раунду незакритого рев'ю — поточний вердикт, кнопки Approve / Request changes, примітка (чернетка `verdict:<id>`), діалог підтвердження при відкритих `blocking` з їх кількістю; для інших раундів і закритого рев'ю — лише читання; після запису — перечитування; `invalid` (раунд уже не останній) → перечитати і показати причину
 
 **Checkpoint**: P1 завершено — повний цикл одного раунду в браузері.
 
@@ -101,14 +103,14 @@ API: [rest-api.md](../003-daemon-api/contracts/rest-api.md), [events.md](../003-
 
 **Independent Test**: два `submit` → diff кожного раунду, interdiff 1→2, тред раунду 1 у раунді 2 (quickstart, крок 7).
 
-- [ ] T021 [US4] web/src/ui/RoundSwitcher.tsx (FR-026, FR-027): усі раунди (номер, вердикт, підсумок, час), режим interdiff з вибором `from`/`to` (типово передостанній → останній), зміна маршруту `navigate`; порожній interdiff — пояснення
-- [ ] T022 [US4] web/src/ui/OutsideThreads.tsx (FR-020): треди поза поточним diff з файлом, стороною, рядками, раундом, коротким текстом і переходом до `?round=<round треда>`; в interdiff — неактивна стара сторона і пояснення, чому файл поза diff раунду `to` не коментується (кешований список шляхів `getRoundDiff(to)` на час перегляду, data-model.md)
+- [X] T021 [US4] web/src/ui/RoundSwitcher.tsx (FR-026, FR-027): усі раунди (номер, вердикт, підсумок, час), режим interdiff з вибором `from`/`to` (типово передостанній → останній), зміна маршруту `navigate`; порожній interdiff — пояснення
+- [X] T022 [US4] web/src/ui/OutsideThreads.tsx (FR-020): треди поза поточним diff з файлом, стороною, рядками, раундом, коротким текстом і переходом до `?round=<round треда>`; в interdiff — неактивна стара сторона і пояснення, чому файл поза diff раунду `to` не коментується (кешований список шляхів `getRoundDiff(to)` на час перегляду, data-model.md)
 
 ---
 
 ## Phase 7: User Story 5 — уроки (P2)
 
-- [ ] T023 [US5] Перемикач «Lesson» у web/src/ui/ThreadCard.tsx (FR-022) через `patchThread({is_lesson})`, бейдж уроку, лічильник і фільтр `lessons` (T019)
+- [X] T023 [US5] Перемикач «Lesson» у web/src/ui/ThreadCard.tsx (FR-022) через `patchThread({is_lesson})`, бейдж уроку, лічильник і фільтр `lessons` (T019)
 
 ---
 
@@ -118,7 +120,7 @@ API: [rest-api.md](../003-daemon-api/contracts/rest-api.md), [events.md](../003-
 
 **Independent Test**: відкрите рев'ю + `arv reply` / `arv submit` з терміналу → зміни в UI ≤ 2 с, недописаний коментар на місці.
 
-- [ ] T024 [US6] Підключити події до екранів у web/src/ui/App.tsx / web/src/ui/ReviewPage.tsx / web/src/ui/ReviewListPage.tsx (FR-028–FR-032): після `ready` — перечитати поточний екран; події → `planRefetch` → `createCoalescer(150)`; web/src/ui/NewRoundNotice.tsx («Round N submitted — View», без автоперемикання); банер з'єднання; збереження прокрутки, розгорнутості і чернеток (стабільні ключі)
+- [X] T024 [US6] Підключити події до екранів у web/src/ui/App.tsx / web/src/ui/ReviewPage.tsx / web/src/ui/ReviewListPage.tsx (FR-028–FR-032): після `ready` — перечитати поточний екран; події → `planRefetch` → `createCoalescer(150)`; web/src/ui/NewRoundNotice.tsx («Round N submitted — View», без автоперемикання); банер з'єднання; збереження прокрутки, розгорнутості і чернеток (стабільні ключі)
 
 ---
 
@@ -126,9 +128,9 @@ API: [rest-api.md](../003-daemon-api/contracts/rest-api.md), [events.md](../003-
 
 - [X] T025 [P] tests/Arv.Cli.Tests/ReviewUiCycleTests.cs (FR-037, SC-001): `TempGitRepo` на гілці `feature/x` → `arv submit` (ArvProcess) → `ServeProcess` → REST, як шле UI (ui-routes.md, «Запити за діями»), з `Origin: http://127.0.0.1:<port>` і `Content-Type: application/json`: `GET /api/reviews`, `GET /api/reviews/r_1`, `GET …/rounds/1/diff`, три `POST …/threads` (blocking/question на діапазоні/nit; `side` `new` і `old`), `POST …/verdict` `changes_requested` з приміткою → `arv wait --timeout 0` код 2 і містить примітку та три треди → `arv reply t1 -m … --fixed` → зміна файлу, `arv submit` → `GET …/diff?from=1&to=2` містить лише змінений файл → тред на новій стороні interdiff з `round: 2` → `PATCH` `is_lesson` і `resolved` → `POST …/rounds/2/verdict` `approved` → `arv show` і `arv wait` код 0, `verdict: approved`. Додатково: SSE `GET /api/events` бачить `comment.created` після `arv reply`. C#: ординальні порівняння, `Path.Combine`, нормалізація `\r\n`
 - [X] T026 [P] tests/Arv.Cli.Tests/WebUiServingTests.cs (FR-003, R-ROUTE-1): через `ServeProcess` (або in-proc `TestDaemon`, якщо він роздає `EmbeddedWeb`) — `GET /`, `/reviews/r_1`, `/reviews/r_1?from=1&to=2` → 200 `text/html` з тим самим `index.html`; кожен `src`/`href` з `index.html` починається з `/` і віддається 200 з типом `text/javascript`/`text/css`; `Inconclusive`, якщо `EmbeddedWeb.IsAvailable` хибне
-- [ ] T027 Полірування дизайну й доступності (FR-036, plan «Дизайн інтерфейсу»): фокус видимий, клавіатурні дії, `aria-label` на кнопках-номерах і перемикачах, контраст у світлій і темній темах, вузький екран; перевірка в preview
-- [ ] T028 Повна перевірка: `cd web && npm ci && npm run build && npm test`; `dotnet test`; `ARV_PUBLISH_TEST=1 dotnet test` (AOT без IL-попереджень, один файл); розмір бандла записати
-- [ ] T029 Ручний сценарій SC-001 і «Інші перевірки» з quickstart.md на AOT-бінарнику у вбудованому браузері (preview), включно з SC-003 (100 файлів / 5 000 рядків) і SC-004 (лише запити до origin); показати власнику; записати «Фактичні результати» в specs/004-review-ui/quickstart.md
+- [X] T027 Полірування дизайну й доступності (FR-036, plan «Дизайн інтерфейсу»): фокус видимий, клавіатурні дії, `aria-label` на кнопках-номерах і перемикачах, контраст у світлій і темній темах, вузький екран; перевірка в preview
+- [X] T028 Повна перевірка: `cd web && npm ci && npm run build && npm test`; `dotnet test`; `ARV_PUBLISH_TEST=1 dotnet test` (AOT без IL-попереджень, один файл); розмір бандла записати
+- [X] T029 Ручний сценарій SC-001 і «Інші перевірки» з quickstart.md на AOT-бінарнику у вбудованому браузері (preview), включно з SC-003 (100 файлів / 5 000 рядків) і SC-004 (лише запити до origin); показати власнику; записати «Фактичні результати» в specs/004-review-ui/quickstart.md
 - [ ] T030 Нотатки: specs/004-review-ui/tasks.md усі `[X]`; нотатка в спільній теці сесій (004-progress.md); коміт у гілку worktree (без push і merge)
 
 ---
