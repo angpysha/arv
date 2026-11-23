@@ -1,9 +1,19 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import './index.css'
+import { DraftsProvider } from './state/drafts'
+import { EventsProvider } from './state/events'
+import { RouterProvider } from './state/router'
+import { App } from './ui/App'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <h1>arv</h1>
-    <p>UI coming in spec 004</p>
+    <RouterProvider>
+      <EventsProvider>
+        <DraftsProvider>
+          <App />
+        </DraftsProvider>
+      </EventsProvider>
+    </RouterProvider>
   </StrictMode>,
 )
