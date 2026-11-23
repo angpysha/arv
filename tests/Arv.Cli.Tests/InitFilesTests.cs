@@ -73,9 +73,9 @@ public sealed class InitFilesTests
             + "      {\n"
             + "        \"type\": \"command\",\n"
             + "        \"bash\": \"if ! command -v arv >/dev/null 2>&1; then printf '%s\\\\n' '" + escapedDeny
-            + "'; echo 'arv gate: arv is not on PATH. Next: Install arv or ask the human.' >&2; exit 2; fi; arv gate --hook\",\n"
+            + "'; echo 'arv gate: arv is not on PATH. Next: Install arv or ask the human.' >&2; exit 0; fi; arv gate --hook; rc=$?; [ $rc -eq 2 ] && exit 0; exit $rc\",\n"
             + "        \"powershell\": \"if (-not (Get-Command arv -ErrorAction SilentlyContinue)) { Write-Output '" + escapedDeny
-            + "'; [Console]::Error.WriteLine('arv gate: arv is not on PATH. Next: Install arv or ask the human.'); exit 2 }; arv gate --hook; exit $LASTEXITCODE\",\n"
+            + "'; [Console]::Error.WriteLine('arv gate: arv is not on PATH. Next: Install arv or ask the human.'); exit 0 }; arv gate --hook; if ($LASTEXITCODE -eq 2) { exit 0 }; exit $LASTEXITCODE\",\n"
             + "        \"timeoutSec\": 30\n"
             + "      }\n"
             + "    ]\n"

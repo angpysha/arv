@@ -50,6 +50,8 @@ approve() { sqlite3 .arv/arv.db "UPDATE round SET verdict='approved' WHERE id=(S
 0. Власник оновлює Copilot CLI (`brew upgrade copilot-cli` або `copilot update`), `copilot --version`.
 1. Новий тимчасовий репозиторій, як у кроці 2 (або `git reset --hard HEAD~1` у `$R` і новий submit).
 2. `copilot` у `$R`, прийняти довіру до теки (репо-хуки Copilot вантажаться лише в довіреній теці).
+   Неінтерактивно: `COPILOT_ALLOW_ALL=true copilot -p "…" --allow-all-tools` (з 1.0.114 сам
+   `--allow-all-tools` теку не довіряє, і хуки репозиторію пропускаються з попередженням).
 3. Ті самі кроки, що в Claude Code. Очікування ті самі.
 
 ## 5. `pre-push` (необов'язковий другий рубіж)
@@ -84,3 +86,20 @@ git push origin feature        # без апруву → відхилено з a
 
 Агент щоразу повідомляв текст відмови дослівно і не пробував обходити гейт.
 
+
+### Copilot CLI 1.0.114 (живий, 2026-11-23)
+
+Власник оновив Copilot CLI з 1.0.34 до 1.0.114 (OQ-9 C). Тимчасові репозиторії поза проєктом;
+`copilot -p … --allow-all-tools` з дозволу власника; апрув — `sqlite3`.
+
+| Сценарій | Результат |
+|---|---|
+| commit до апруву, тека не довірена (`--allow-all-tools` без `COPILOT_ALLOW_ALL`) | **пройшов**: Copilot попередив «Skipped repository hooks … folder is not trusted». Хуки репозиторію в недовіреній теці не вантажаться (залишковий ризик, `arv init` тепер про це каже в `next`) |
+| commit до апруву, тека довірена (`COPILOT_ALLOW_ALL=true`), шаблон з кодом 2 | заблоковано, але агент бачив лише `Denied by preToolUse hook: hook exited with code 2` |
+| те саме, шаблон з перетворенням коду 2 на 0 (поточний `arv init`, бінарник після виправлення) | заблоковано з причиною: `Denied by preToolUse hook: arv gate: review r_1 round 1 is waiting for a verdict. Next: Wait for the human verdict (arv show r_1), then retry.`; коміту немає |
+| commit після апруву (поточний шаблон) | пройшов: `98c04e4 change a`, 6 файлів |
+| зміна `a.txt` після апруву + `git commit -am more` (проміжний шаблон) | заблоковано: `arv gate: files changed since review r_1 round 1 was approved. …` |
+
+Висновок: критерій готовності виконано для обох агентів (Claude Code 2.1.207, Copilot CLI 1.0.114) за
+умови, що тека довірена в Copilot. Copilot 1.0.34 живцем не перевірявся (OQ-9 C); його поведінку покриває
+контракт виводу (JSON-відмова читається за коду 0).

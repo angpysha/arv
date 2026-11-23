@@ -126,7 +126,7 @@ files[6]{file,action}:
   .git/hooks/pre-push,created
 warnings[1]{message}:
   arv is not on PATH; agent hooks call arv from PATH and will not block without it.
-next: "Restart agent sessions (Copilot reads hooks at session start), then run arv submit -m <summary>."
+next: "Restart agent sessions and trust this folder in Copilot (it loads repository hooks only in trusted folders), then run arv submit -m <summary>."
 ```
 
 - Шляхи у виводі відносні до кореня робочого дерева, з `/`.

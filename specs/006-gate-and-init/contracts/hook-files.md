@@ -44,8 +44,8 @@
     "PreToolUse": [
       {
         "type": "command",
-        "bash": "if ! command -v arv >/dev/null 2>&1; then printf '%s\\n' '<DENY>'; echo 'arv gate: arv is not on PATH. Next: Install arv or ask the human.' >&2; exit 2; fi; arv gate --hook",
-        "powershell": "if (-not (Get-Command arv -ErrorAction SilentlyContinue)) { Write-Output '<DENY>'; [Console]::Error.WriteLine('arv gate: arv is not on PATH. Next: Install arv or ask the human.'); exit 2 }; arv gate --hook; exit $LASTEXITCODE",
+        "bash": "if ! command -v arv >/dev/null 2>&1; then printf '%s\\n' '<DENY>'; echo 'arv gate: arv is not on PATH. Next: Install arv or ask the human.' >&2; exit 0; fi; arv gate --hook; rc=$?; [ $rc -eq 2 ] && exit 0; exit $rc",
+        "powershell": "if (-not (Get-Command arv -ErrorAction SilentlyContinue)) { Write-Output '<DENY>'; [Console]::Error.WriteLine('arv gate: arv is not on PATH. Next: Install arv or ask the human.'); exit 0 }; arv gate --hook; if ($LASTEXITCODE -eq 2) { exit 0 }; exit $LASTEXITCODE",
         "timeoutSec": 30
       }
     ]
@@ -56,6 +56,11 @@
 `<DENY>` — JSON-відмова з `contracts/cli.md` з причиною `arv gate: arv is not on PATH. Next: Install arv or
 ask the human.` (одинарних лапок у ньому немає, тож він безпечно стоїть в одинарних лапках і sh, і
 PowerShell).
+
+Код 2 від `arv` (відмова з JSON у stdout) обидва рядки перетворюють на 0: Copilot CLI ≥ 1.0.113 за коду 2
+блокує, але показує агенту лише `hook exited with code 2`, а `permissionDecisionReason` — тільки за коду 0
+(жива перевірка 2026-11-23). Copilot 1.0.34 і VS Code читають той самий JSON за коду 0. Інші коди
+проходять без змін. `.claude/settings.json` лишається з `arv gate --hook` (код 2) для Claude Code.
 
 ## `AGENTS.md` (блок)
 

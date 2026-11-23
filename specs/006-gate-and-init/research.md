@@ -44,7 +44,10 @@ git 2.49. Рішення власника — у [spec.md](spec.md#clarification
 **Decision**: `.github/hooks/arv.json`:
 `{"version":1,"hooks":{"PreToolUse":[{"type":"command","bash":…,"powershell":…,"timeoutSec":30}]}}`.
 `bash` і `powershell` спершу перевіряють наявність `arv` і без нього друкують JSON-відмову з кодом 2;
-`powershell` закінчується `; exit $LASTEXITCODE` (інакше `-c` зводить код до 0/1). Точний текст —
+`powershell` закінчується `; exit $LASTEXITCODE` (інакше `-c` зводить код до 0/1). Жива перевірка на
+1.0.114 (2026-11-23): за коду 2 агент бачить лише `hook exited with code 2`, тому Copilot-хук перетворює
+код 2 від `arv` на 0 (JSON-відмова в stdout дає причину); репо-хуки вантажаться лише в довіреній теці
+(`--allow-all-tools` більше її не довіряє; `COPILOT_ALLOW_ALL=true` або `trustedFolders`). Точний текст —
 [contracts/hook-files.md](contracts/hook-files.md).
 
 ## R-HOOK-3. VS Code Copilot (1.144 / Copilot 0.72 локально)

@@ -34,13 +34,17 @@ public static class HookTemplates
     /// <summary>The <c>bash</c> command of the Copilot hook.</summary>
     public static string CopilotBashCommand { get; } =
         "if ! command -v arv >/dev/null 2>&1; then printf '%s\\n' '" + MissingArvDenyJson
-        + "'; echo '" + MissingArvReason + "' >&2; exit 2; fi; " + HookCommand;
+        + "'; echo '" + MissingArvReason + "' >&2; exit 0; fi; " + HookCommand + "; rc=$?; [ $rc -eq 2 ] && exit 0; exit $rc";
 
-    /// <summary>The <c>powershell</c> command of the Copilot hook (ends with <c>exit $LASTEXITCODE</c>, R-HOOK-2).</summary>
+    /// <summary>
+    /// The <c>powershell</c> command of the Copilot hook. Like the bash one it turns arv's deny (exit 2,
+    /// deny JSON on stdout) into exit 0, because Copilot CLI ≥ 1.0.113 shows the agent the JSON reason only
+    /// on exit 0 (research R-HOOK-2); any other code passes through (<c>exit $LASTEXITCODE</c>).
+    /// </summary>
     public static string CopilotPowerShellCommand { get; } =
         "if (-not (Get-Command arv -ErrorAction SilentlyContinue)) { Write-Output '" + MissingArvDenyJson
-        + "'; [Console]::Error.WriteLine('" + MissingArvReason + "'); exit 2 }; " + HookCommand
-        + "; exit $LASTEXITCODE";
+        + "'; [Console]::Error.WriteLine('" + MissingArvReason + "'); exit 0 }; " + HookCommand
+        + "; if ($LASTEXITCODE -eq 2) { exit 0 }; exit $LASTEXITCODE";
 
     /// <summary>JSON text of the canonical Claude Code <c>PreToolUse</c> entry (single line).</summary>
     public static string ClaudeEntryJson { get; } =

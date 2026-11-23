@@ -10,7 +10,7 @@ public static class InitOutput
         "arv is not on PATH; agent hooks call arv from PATH and will not block without it.";
 
     public const string Next =
-        "Restart agent sessions (Copilot reads hooks at session start), then run arv submit -m <summary>.";
+        "Restart agent sessions and trust this folder in Copilot (it loads repository hooks only in trusted folders), then run arv submit -m <summary>.";
 
     private const int ActionWidth = 9;
 

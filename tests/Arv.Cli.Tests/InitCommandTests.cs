@@ -103,7 +103,7 @@ public sealed class InitCommandTests
         sb.Append(warning
             ? "warnings[1]{message}:\n  arv is not on PATH; agent hooks call arv from PATH and will not block without it.\n"
             : "warnings: []\n");
-        sb.Append("next: \"Restart agent sessions (Copilot reads hooks at session start), then run arv submit -m <summary>.\"\n");
+        sb.Append("next: \"Restart agent sessions and trust this folder in Copilot (it loads repository hooks only in trusted folders), then run arv submit -m <summary>.\"\n");
         return sb.ToString();
     }
 
@@ -291,7 +291,7 @@ public sealed class InitCommandTests
             + "created   .github/hooks/arv.json\n"
             + "created   AGENTS.md\n"
             + "Warning: arv is not on PATH; agent hooks call arv from PATH and will not block without it.\n"
-            + "Next: Restart agent sessions (Copilot reads hooks at session start), then run arv submit -m <summary>.\n",
+            + "Next: Restart agent sessions and trust this folder in Copilot (it loads repository hooks only in trusted folders), then run arv submit -m <summary>.\n",
             @out);
 
         var second = Run(repo, repo.Root, NoArv(repo), null, redirected: false, "init");

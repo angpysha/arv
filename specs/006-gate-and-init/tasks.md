@@ -68,9 +68,9 @@ git немає: лише `TempGitRepo` і bare-remote у тимчасових т
 
 - [X] T016 Повний прогін (включно з `ARV_PERF_TEST=1` для SC-004, цифри — у звіт): `dotnet build` (0 попереджень), `dotnet test -p:ArvSkipWeb=true`, `ARV_PUBLISH_TEST=1` (0 IL-попереджень), AOT `dotnet publish -r osx-arm64` і ручна перевірка `out/arv gate --hook` з payload-файлом
 - [X] T017 Оновити [001 extension-points](../001-foundation/contracts/extension-points.md) розділом про `Arv.Core.Gate` (нові типи, без змін наявних) і `quickstart.md` за фактом
-- [ ] T018 Жива перевірка Claude Code з власником (quickstart §3) у тимчасовому репозиторії поза проєктом
-- [ ] T019 Жива перевірка Copilot CLI з власником після оновлення (quickstart §4, OQ-9 C)
-- [ ] T020 Заповнити «Фактичні результати» в `quickstart.md`, закомітити все в гілку worktree (без push і злиття)
+- [X] T018 Жива перевірка Claude Code з власником (quickstart §3) у тимчасовому репозиторії поза проєктом
+- [X] T019 Жива перевірка Copilot CLI з власником після оновлення (quickstart §4, OQ-9 C)
+- [X] T020 Заповнити «Фактичні результати» в `quickstart.md`, закомітити все в гілку worktree (без push і злиття)
 
 ## Dependencies & Execution Order
 
