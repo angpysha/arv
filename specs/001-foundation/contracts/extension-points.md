@@ -150,3 +150,23 @@ public static class EmbeddedWeb
 - `Dispatcher.Run(string[] args, IReadOnlyList<ICommand> commands, ConsoleIo io)` — внутрішньопроцесний
   запуск; `new ConsoleIo(out, err, workingDirectory, getEnvironmentVariable, stdoutIsRedirected)`.
 - `StubCommand(name, summary, run)` у `tests/Arv.Cli.Tests/TestSupport/` — команда-заглушка.
+- (006) `GateRepo` (`Arv.TestSupport`, `tests/Arv.Core.Tests/TestSupport/GateRepo.cs`, linked-файл і в
+  `Arv.Cli.Tests`) — `TempGitRepo` на гілці `feature` з `Submit()`, `Approve()`, `RequestChanges()`;
+  `ArvStdinProcess` (`tests/Arv.Cli.Tests/TestSupport/`) — apphost зі stdin-байтами й env.
+
+## 7. Гейт (`Arv.Core.Gate`, 006)
+
+Нова тека; наявні файли `Arv.Core` не змінювалися. Публічні типи (детально —
+[006 plan](../../006-gate-and-init/plan.md), [data-model](../../006-gate-and-init/data-model.md)):
+
+- `ShellLexer.Lex(text, LexMode)`, `CommandAnalyzer.Analyze(text, cwd, aliasResolver[, LexMode])` →
+  `GatedAction` (`CommitAction`, `PushAction`, `PullRequestAction`, `TamperAction`,
+  `UnresolvableAction`, `DirectoryAction`), `ProtectedPaths`.
+- `TreeNormalizer.WithoutArv` / `PredictCommitTree` (поверх `internal` `TempIndex`), `ApprovalLookup.Find`
+  (не створює `.arv/`), `ProjectScope` (спільний git-каталог).
+- `GateEvaluator` (`EvaluateWorkTree`, `Evaluate`, `CheckApproval`), `PrePushEvaluator`, `GateHook`
+  (`EvaluateCommand`, `EvaluatePath`), `GateDecision`, `GateReasons` (тексти контракту 006).
+
+Команди `arv gate` і `arv init` — `src/Arv.Cli/Commands/`; `GateCommand(Func<Stream>? stdin,
+Func<string,string?>? environment)` і `InitCommand(Func<string,string?>? environment)` мають шви для тестів
+у конструкторі, тож `ConsoleIo`/`CommandContext` не змінювалися.
