@@ -68,9 +68,9 @@ ThreadFilter  = open | resolved | lessons | all  (типово open; розв'я
 | `placeThreads(diff, state, view)` | `{byFile: Map<path, Map<"side:line", Thread[]>>, outside: Thread[]}` | R-PLACE-1 |
 | `threadCounts(threads)` | відкриті за типами, уроки, розв'язані | FR-021 |
 | `planRefetch(event, route, known)` | `{list?, state?, diff?, notice?}` | R-SSE-1, FR-029–030 |
-| `canComment(file, view, roundDiffFiles?)` | `bool + причина` | бінарний / завеликий / без ханків → ні; interdiff — лише нова сторона (FR-011, FR-015) |
+| `canComment(file, view)` | `bool + причина` | бінарний / завеликий / без ханків → ні; interdiff — лише нова сторона (FR-011, FR-015) |
 
-`canComment` в interdiff не знає, чи є файл у diff раунду `to` від бази, без додаткового запиту.
+`canComment` (чиста функція) в interdiff не знає, чи є файл у diff раунду `to` від бази, без додаткового запиту.
 UI бере цей diff (`GET /rounds/{to}/diff`, лише список шляхів), щойно людина вперше пробує
 коментувати в interdiff, і кешує його на час перегляду. Відмова ядра (400 `invalid`) все одно
 показується як помилка.
