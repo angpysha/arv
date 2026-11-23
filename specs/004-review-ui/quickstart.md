@@ -102,6 +102,17 @@ $ARV serve --open
 7. Урок на `t2`, «Approve» → рев'ю `approved`. `arv show` → `verdict: approved`, код 0;
    `arv wait --timeout 0` → код 0. ✅
 
+**Прохід власника** (2026-11-23, AOT-бінарник, свіжий демо-репозиторій, `arv serve` на 7878):
+власник у браузері створив треди `suggestion` (`docs/windows.txt:2`) і `blocking` (видалений
+`old.txt:1`) та поставив «Request changes». `arv show` з боку агента показав обидва треди, код 2.
+Агент: `arv reply t1 --fixed`, `arv reply t2` (без розв'язання), зміна файлу, `arv submit` (раунд
+2). Власник побачив відповіді й новий раунд без перезавантаження, розв'язав `t2` і поставив
+«Approve». `arv show` → `verdict: approved`, код 0; `arv wait --timeout 0` → код 0. ✅
+
+Діалог FR-025 перевірено окремо (власник розв'язав blocking-тред до апруву): при відкритому
+`blocking` «Approve» показує «1 blocking thread is still open. Approve anyway?», вердикт до
+підтвердження лишається `pending`, після «Approve anyway» — `approved`. ✅
+
 **Інші перевірки**
 
 - Чернетка відповіді пережила `arv reply`/`arv submit` з терміналу (SC-005). Знайдено і виправлено:
