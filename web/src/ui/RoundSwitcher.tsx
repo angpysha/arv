@@ -7,10 +7,21 @@ const select =
   `h-8 rounded-md border-0 bg-white py-0 pl-2.5 pr-8 text-sm shadow-sm ring-1 ring-inset ring-zinc-300 dark:bg-zinc-900 dark:ring-zinc-700 ${focusRing}`
 
 /** FR-026–FR-027: diff of any round from its base, or interdiff between two rounds. */
-export function RoundSwitcher({ rounds, view, onChange }: { rounds: Round[]; view: View; onChange: (view: View) => void }) {
+export function RoundSwitcher({
+  rounds,
+  view,
+  shownRound,
+  onChange,
+}: {
+  rounds: Round[]
+  view: View
+  /** Round actually on screen ("latest" is pinned to the round that was latest on open). */
+  shownRound: number
+  onChange: (view: View) => void
+}) {
   const last = rounds[rounds.length - 1]
   const canInterdiff = rounds.length >= 2
-  const roundN = view.mode === 'round' ? (view.n ?? last.number) : view.to
+  const roundN = shownRound
 
   const tab = (active: boolean) =>
     `h-8 rounded-md px-3 text-sm font-medium transition ${focusRing} ${

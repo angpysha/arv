@@ -147,7 +147,7 @@ export function ReviewPage({ id, view }: { id: string; view: View }) {
       {state.error && <div className="mt-3"><InlineError message={state.error.message} onRetry={() => void state.refetch()} /></div>}
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <RoundSwitcher rounds={rounds} view={view} onChange={(v) => navigate({ kind: 'review', id, view: v })} />
+        <RoundSwitcher rounds={rounds} view={view} shownRound={shownRoundNumber ?? last.number} onChange={(v) => navigate({ kind: 'review', id, view: v })} />
         <div className="ml-auto">
           <ThreadSummary threads={threads} filter={filter} onFilter={setFilter} />
         </div>
