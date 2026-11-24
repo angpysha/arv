@@ -8,3 +8,10 @@ web/dist/
 .arv/
 *.user
 .DS_Store
+
+# arv:begin
+/.arv/arv.db
+/.arv/arv.db-wal
+/.arv/arv.db-shm
+/.arv/daemon.json
+# arv:end
