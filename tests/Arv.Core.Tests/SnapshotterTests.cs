@@ -23,6 +23,26 @@ public sealed class SnapshotterTests
         repo.RunGit("cat-file", "blob", tree + ":" + path);
 
     [TestMethod]
+    [DataRow(".arv/\n")]
+    [DataRow(".arv\n")]
+    [DataRow("/.arv/\n")]
+    [DataRow("/.arv/arv.db\n/.arv/daemon.json\n")]
+    public void ComputeTree_ArvDirectoryCoveredByGitignore_SucceedsAndExcludesArv(string gitignore)
+    {
+        // git exits 1 on an exclude pathspec naming an ignored path; the snapshot must still work.
+        using var repo = new TempGitRepo(withInitialCommit: true);
+        repo.WriteFile(".gitignore", gitignore);
+        repo.WriteFile(".arv/arv.db", "db");
+        repo.WriteFile(".arv/daemon.json", "{}");
+        repo.WriteFile(".arv/.gitignore", "arv.db\n");
+        repo.WriteFile("src/new.txt", "new\n");
+
+        var tree = Tree(repo);
+
+        CollectionAssert.AreEqual(new[] { ".gitignore", "README.md", "src/new.txt" }, Files(repo, tree));
+    }
+
+    [TestMethod]
     public void ComputeTree_NewFileInNewNestedDirectory_IsIncluded()
     {
         using var repo = new TempGitRepo(withInitialCommit: true);

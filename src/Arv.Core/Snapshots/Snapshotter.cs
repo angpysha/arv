@@ -31,7 +31,12 @@ public static class Snapshotter
         using var index = TempIndex.Create(repo, git);
         var options = new GitRunOptions { Environment = index.Environment };
 
-        var add = git.Run(repo.Root, options, "add", "-A", "--", ".", ":(exclude)" + ArvDirectory);
+        // git refuses an exclude pathspec that names an ignored path ("paths are ignored", exit 1),
+        // so when .gitignore already covers .arv/ the plain add is used: it skips .arv/ by itself.
+        var arvIgnored = git.Run(repo.Root, options, "check-ignore", "-q", "--", ArvDirectory).ExitCode == 0;
+        var add = arvIgnored
+            ? git.Run(repo.Root, options, "add", "-A", "--", ".")
+            : git.Run(repo.Root, options, "add", "-A", "--", ".", ":(exclude)" + ArvDirectory);
         if (!add.Success)
         {
             throw TempIndex.Failure("cannot snapshot the work tree", add.Stderr);
