@@ -27,8 +27,8 @@ public sealed class MigratorTests
         var version = Migrator.Embedded.Migrate(db);
 
         Assert.AreEqual(Migrator.Embedded.LatestVersion, version);
-        Assert.AreEqual(2, Migrator.Embedded.LatestVersion);
-        Assert.AreEqual(2L, Sql.UserVersion(db));
+        Assert.AreEqual(3, Migrator.Embedded.LatestVersion);
+        Assert.AreEqual(3L, Sql.UserVersion(db));
         foreach (var table in new[] { "review", "round", "thread", "comment", "meta" })
         {
             Assert.IsTrue(Sql.TableExists(db, table), table);
@@ -50,7 +50,7 @@ public sealed class MigratorTests
             Sql.Exec(connection, "INSERT INTO review (branch, target_branch, created_at) VALUES ('feat', 'main', '2026-11-15T20:52:03.123Z');");
         }
 
-        Assert.AreEqual(2, Migrator.Embedded.Migrate(db));
+        Assert.AreEqual(3, Migrator.Embedded.Migrate(db));
 
         using var check = Sql.OpenRaw(db);
         Assert.AreEqual(1L, Sql.Long(check, "SELECT count(*) FROM review"));
@@ -125,7 +125,7 @@ public sealed class MigratorTests
 
         var ex = Assert.ThrowsExactly<ArvException>(() => Migrator.Embedded.Migrate(db));
 
-        Assert.AreEqual("database schema v99 is newer than this arv supports (v2). Update arv.", ex.Message);
+        Assert.AreEqual("database schema v99 is newer than this arv supports (v3). Update arv.", ex.Message);
         Assert.AreEqual(sha, Sql.FileSha(db));
         Assert.AreEqual(mtime, File.GetLastWriteTimeUtc(db));
         Assert.AreEqual(99L, Sql.UserVersion(db));

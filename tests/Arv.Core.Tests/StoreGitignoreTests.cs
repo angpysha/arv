@@ -116,7 +116,7 @@ public sealed class StoreGitignoreTests
         {
             using (var store = ArvStore.Open(RepoLocator.Locate(repo.Root, Git)))
             {
-                Assert.AreEqual(2, store.SchemaVersion);
+                Assert.AreEqual(3, store.SchemaVersion);
             }
         }
         finally

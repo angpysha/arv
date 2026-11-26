@@ -49,11 +49,11 @@ public sealed class SchemaTests
     {
         using var connection = store.OpenConnection();
 
-        Assert.AreEqual(2L, Sql.Long(connection, "PRAGMA user_version"));
+        Assert.AreEqual(3L, Sql.Long(connection, "PRAGMA user_version"));
         Assert.AreEqual("wal", (string)Sql.Scalar(connection, "PRAGMA journal_mode")!);
         Assert.AreEqual(1L, Sql.Long(connection, "PRAGMA foreign_keys"));
         Assert.AreEqual(10000L, Sql.Long(connection, "PRAGMA busy_timeout"));
-        Assert.AreEqual(2, store.SchemaVersion);
+        Assert.AreEqual(3, store.SchemaVersion);
     }
 
     [TestMethod]
@@ -107,7 +107,7 @@ public sealed class SchemaTests
 
         var indexes = Sql.Strings(connection, "SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_autoindex%' ORDER BY name");
         CollectionAssert.AreEqual(
-            new[] { "ix_comment_thread", "ix_thread_review", "ix_thread_round", "ux_review_open_branch" },
+            new[] { "ix_comment_thread", "ix_lesson_proposal_thread", "ix_thread_review", "ix_thread_round", "ux_lesson_proposal_approved", "ux_lesson_proposal_pending", "ux_review_open_branch" },
             indexes);
     }
 
