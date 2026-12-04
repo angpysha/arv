@@ -204,6 +204,7 @@ export function ReviewPage({ id, view }: { id: string; view: View }) {
                 return (
                   <FileDiff
                     key={file.path}
+                    review={id}
                     file={file}
                     placed={placement.byFile.get(file.path) ?? new Map()}
                     view={view}
