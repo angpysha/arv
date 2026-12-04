@@ -1,3 +1,6 @@
+using System.Text.Json;
+using Arv.Cli.Cli;
+
 namespace Arv.Cli.Mcp;
 
 /// <summary>Type of a tool argument (contracts/mcp.md "Відображення аргументів").</summary>
@@ -18,7 +21,36 @@ internal sealed record ToolArgument(
     int? Maximum = null);
 
 /// <summary>A tool as <c>tools/list</c> describes it.</summary>
-internal sealed record ToolDefinition(string Name, string Description, IReadOnlyList<ToolArgument> Arguments);
+internal sealed record ToolDefinition(string Name, string Description, IReadOnlyList<ToolArgument> Arguments)
+{
+    /// <summary>The argument with this exact (ordinal) name, or <c>null</c>.</summary>
+    public ToolArgument? Find(string name)
+    {
+        foreach (var argument in Arguments)
+        {
+            if (string.Equals(argument.Name, name, StringComparison.Ordinal))
+            {
+                return argument;
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>
+/// A checked tool call: either the CLI <see cref="Argv"/> to run, or the <see cref="Error"/> text of an
+/// argument check that failed before anything ran (contracts/mcp.md "Відображення аргументів", rules 1–2).
+/// </summary>
+internal sealed record ToolInvocation(IReadOnlyList<string>? Argv, string? Error)
+{
+    public static ToolInvocation Run(IReadOnlyList<string> argv) => new(argv, null);
+
+    public static ToolInvocation Fail(string error) => new(null, error);
+}
+
+/// <summary>What a tool call returns: the command's text and whether it failed (contracts/mcp.md "Результат").</summary>
+internal sealed record ToolResult(string Text, bool IsError);
 
 /// <summary>
 /// The six MCP tools (FR-010, OQ-1 A), in the order of contracts/mcp.md "Інструменти". There are deliberately
@@ -78,5 +110,118 @@ internal static class McpTools
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Checks <paramref name="arguments"/> against <paramref name="tool"/> (unknown property, JSON type; <c>null</c>
+    /// means not given) and maps them to the CLI argv with the global <c>--format</c>. Strings go as
+    /// <c>--option=value</c> or after <c>--</c>, so a value starting with <c>-</c> never becomes an option; a number
+    /// goes as its raw JSON text, so the command itself checks range and form; missing required arguments are left
+    /// to the command, whose error text the result carries.
+    /// </summary>
+    public static ToolInvocation Prepare(ToolDefinition tool, JsonElement? arguments, OutputFormat format)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (arguments is { ValueKind: JsonValueKind.Object } given)
+        {
+            foreach (var property in given.EnumerateObject())
+            {
+                var argument = tool.Find(property.Name);
+                if (argument is null)
+                {
+                    return ToolInvocation.Fail($"arv: unknown argument '{property.Name}' for '{tool.Name}'.");
+                }
+
+                var value = property.Value;
+                if (value.ValueKind == JsonValueKind.Null)
+                {
+                    values.Remove(property.Name);
+                    continue;
+                }
+
+                if (!HasType(value, argument.Type))
+                {
+                    return ToolInvocation.Fail($"arv: argument '{argument.Name}' must be {TypeName(argument.Type)}.");
+                }
+
+                values[property.Name] = value;
+            }
+        }
+
+        var argv = new List<string> { "--format", format == OutputFormat.Json ? "json" : "toon" };
+        switch (tool.Name)
+        {
+            case "submit":
+                argv.Add("submit");
+                AddOption(argv, "--message", values, "summary");
+                AddOption(argv, "--target", values, "target");
+                break;
+            case "show":
+                argv.Add("show");
+                AddPositional(argv, values, "review");
+                break;
+            case "wait":
+                argv.Add("wait");
+                if (values.TryGetValue("timeout", out var timeout))
+                {
+                    argv.Add("--timeout=" + timeout.GetRawText());
+                }
+
+                AddPositional(argv, values, "review");
+                break;
+            case "reply":
+                argv.Add("reply");
+                AddOption(argv, "--message", values, "message");
+                if (values.TryGetValue("fixed", out var fixedValue) && fixedValue.ValueKind == JsonValueKind.True)
+                {
+                    argv.Add("--fixed");
+                }
+
+                AddPositional(argv, values, "thread");
+                break;
+            case "gate":
+                argv.Add("gate");
+                break;
+            case "reviews":
+                argv.Add("reviews");
+                break;
+            default:
+                throw new InvalidOperationException("No argv mapping for tool '" + tool.Name + "'.");
+        }
+
+        return ToolInvocation.Run(argv);
+    }
+
+    private static bool HasType(JsonElement value, ToolArgumentType type) => type switch
+    {
+        ToolArgumentType.String => value.ValueKind == JsonValueKind.String,
+        ToolArgumentType.Integer => value.ValueKind == JsonValueKind.Number,
+        ToolArgumentType.Boolean => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+        _ => false,
+    };
+
+    private static string TypeName(ToolArgumentType type) => type switch
+    {
+        ToolArgumentType.Integer => "an integer",
+        ToolArgumentType.Boolean => "a boolean",
+        _ => "a string",
+    };
+
+    private static void AddOption(List<string> argv, string option, Dictionary<string, JsonElement> values, string name)
+    {
+        if (values.TryGetValue(name, out var value))
+        {
+            argv.Add(option + "=" + value.GetString());
+        }
+    }
+
+    private static void AddPositional(List<string> argv, Dictionary<string, JsonElement> values, string name)
+    {
+        if (values.TryGetValue(name, out var value))
+        {
+            argv.Add("--");
+            argv.Add(value.GetString()!);
+        }
     }
 }

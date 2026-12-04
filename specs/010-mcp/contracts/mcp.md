@@ -114,7 +114,7 @@ The server exits when stdin closes.
 
 1. Невідома властивість у `arguments` → `isError`, `arv: unknown argument '<name>' for '<tool>'.`
 2. Тип: `string` — JSON-рядок; `integer` — JSON-число; `boolean` — `true`/`false`. Інакше → `isError`,
-   `arv: argument '<name>' must be a <string|integer|boolean>.` Значення `null` = аргумент не передано.
+   `arv: argument '<name>' must be a string.` / `… must be an integer.` / `… must be a boolean.` Значення `null` = аргумент не передано.
 3. Рядки передаються як `--option=<значення>` або після `--`, тож значення, що починається з `-`, не
    стає опцією. Число передається своїм JSON-текстом (`--timeout=1.5`), тож межі й формат перевіряє
    сама команда (`arv: invalid --timeout '1.5' (expected whole seconds from 0 to 86400).`).
@@ -146,14 +146,14 @@ The server exits when stdin closes.
 reviews[2]{id,branch,target,status,round,verdict,open}:
   r_2,feature/login,main,open,3,changes_requested,2
   r_1,fix-typo,main,approved,1,approved,0
-next: "Run arv show <review> to see a review's verdict and open threads."
+next: Run arv show <review> to see a review's verdict and open threads.
 ```
 
 Порожньо:
 
 ```text
 reviews: []
-next: "No reviews yet. Run arv submit -m <summary> to start one."
+next: No reviews yet. Run arv submit -m <summary> to start one.
 ```
 
 JSON: `{"reviews":[{"id":"r_2","branch":"feature/login","target":"main","status":"open","round":3,"verdict":"changes_requested","open":2},…],"next":"…"}`.

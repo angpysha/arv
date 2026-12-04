@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Arv.Cli.Cli;
 
@@ -24,6 +25,7 @@ internal sealed class McpServer
     private readonly Stream input;
     private readonly Stream output;
     private readonly Lock writeLock = new();
+    private readonly ConcurrentDictionary<Task, byte> calls = new();
 
     public McpServer(Stream input, Stream output, OutputFormat format, string workingDirectory, Func<string, string?> getEnvironmentVariable)
     {
@@ -66,6 +68,8 @@ internal sealed class McpServer
             Handle(message);
         }
 
+        // Tool calls still running get to finish and answer before the server returns.
+        Task.WaitAll([.. calls.Keys]);
         return Dispatcher.ExitOk;
     }
 
@@ -83,6 +87,9 @@ internal sealed class McpServer
             case JsonRpcKind.Notification:
                 // Client responses and notifications (initialized, cancelled, others) need no answer yet.
                 return;
+            case JsonRpcKind.Request when string.Equals(message.Method, "tools/call", StringComparison.Ordinal):
+                HandleToolCall(message.Id!, message.Params);
+                return;
             case JsonRpcKind.Request:
                 Send(HandleRequest(message.Id!, message.Method!, message.Params));
                 return;
@@ -98,38 +105,74 @@ internal sealed class McpServer
             writer.WriteEndObject();
         }),
         "tools/list" => JsonRpc.Result(id, WriteToolsList),
-        "tools/call" => HandleToolCall(id, @params),
         _ => JsonRpc.Error(id, JsonRpc.MethodNotFound, "Method not found: " + method),
     };
 
-    private static byte[] HandleToolCall(string id, JsonElement? @params)
+    /// <summary>
+    /// <c>tools/call</c>: params and the tool name are checked here (-32602); argument checks give an
+    /// <c>isError</c> result at once; the command itself runs on the thread pool so the reader keeps serving
+    /// <c>ping</c> and other calls meanwhile (R-CONC-1). The argv is built before the request's
+    /// <see cref="JsonDocument"/> is disposed.
+    /// </summary>
+    private void HandleToolCall(string id, JsonElement? @params)
     {
         if (@params is not { ValueKind: JsonValueKind.Object } p)
         {
-            return JsonRpc.Error(id, JsonRpc.InvalidParams, "Invalid params: params must be an object");
+            Send(JsonRpc.Error(id, JsonRpc.InvalidParams, "Invalid params: params must be an object"));
+            return;
         }
 
         if (!p.TryGetProperty("name", out var nameElement) || nameElement.ValueKind != JsonValueKind.String)
         {
-            return JsonRpc.Error(id, JsonRpc.InvalidParams, "Invalid params: name must be a string");
+            Send(JsonRpc.Error(id, JsonRpc.InvalidParams, "Invalid params: name must be a string"));
+            return;
         }
 
-        if (p.TryGetProperty("arguments", out var arguments)
-            && arguments.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null))
+        JsonElement? arguments = null;
+        if (p.TryGetProperty("arguments", out var argumentsElement))
         {
-            return JsonRpc.Error(id, JsonRpc.InvalidParams, "Invalid params: arguments must be an object");
+            if (argumentsElement.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null))
+            {
+                Send(JsonRpc.Error(id, JsonRpc.InvalidParams, "Invalid params: arguments must be an object"));
+                return;
+            }
+
+            arguments = argumentsElement;
         }
 
         var name = nameElement.GetString()!;
         var tool = McpTools.Find(name);
         if (tool is null)
         {
-            return JsonRpc.Error(id, JsonRpc.InvalidParams, "Unknown tool: " + name);
+            Send(JsonRpc.Error(id, JsonRpc.InvalidParams, "Unknown tool: " + name));
+            return;
         }
 
-        // Tool execution arrives with tasks T008-T011 (review stage 4).
-        return JsonRpc.Result(id, writer => WriteToolResult(writer, "arv: tool '" + name + "' is not implemented yet.", isError: true));
+        var invocation = McpTools.Prepare(tool, arguments, Format);
+        if (invocation.Argv is not { } argv)
+        {
+            Send(ToolResultLine(id, new ToolResult(invocation.Error!, IsError: true)));
+            return;
+        }
+
+        var call = Task.Run(() =>
+        {
+            var line = ToolResultLine(id, ToolRunner.Run(argv, WorkingDirectory, GetEnvironmentVariable));
+            try
+            {
+                Send(line);
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            {
+                // The client is gone; there is no one left to answer.
+            }
+        });
+        calls.TryAdd(call, 0);
+        call.ContinueWith(t => calls.TryRemove(t, out _), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
+
+    private static byte[] ToolResultLine(string id, ToolResult result) =>
+        JsonRpc.Result(id, writer => WriteToolResult(writer, result.Text, result.IsError));
 
     private static void WriteInitializeResult(Utf8JsonWriter writer, JsonElement? @params)
     {
