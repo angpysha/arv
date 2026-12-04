@@ -1,6 +1,7 @@
 using Arv.Cli.Cli;
 using Arv.Cli.Output;
 using Arv.Core;
+using Arv.Core.Lessons;
 using Arv.Core.Reviews;
 
 namespace Arv.Cli.Commands;
@@ -51,12 +52,13 @@ public sealed class ShowCommand : ICommand
 
         var id = ReviewLookup.ParseId(args.Positionals.Count == 1 ? args.Positionals[0] : null);
         var state = ReviewLookup.Resolve(ctx, id);
+        var lessons = new LessonService(ctx.Repo, ctx.Store).Requests(state.Review.Id);
 
         ctx.Out.Write(ctx.Format switch
         {
-            OutputFormat.Json => ShowOutput.Json(state),
-            OutputFormat.Toon => ShowOutput.Toon(state),
-            _ => ShowOutput.Human(state),
+            OutputFormat.Json => ShowOutput.Json(state, lessons),
+            OutputFormat.Toon => ShowOutput.Toon(state, lessons),
+            _ => ShowOutput.Human(state, lessons),
         });
 
         return ShowOutput.ExitCode(state);

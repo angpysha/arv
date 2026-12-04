@@ -2,7 +2,7 @@
 
 Доповнює [005 contracts/cli.md](../../005-agent-cli/contracts/cli.md). Загальні правила ті самі:
 TOON типово поза терміналом, людський текст у терміналі, `--format toon|json` примусово (глобальна
-опція перед іменем команди); TOON-енкодер 005 без кінцевого `\n`, команда дописує один `\n`; JSON — один
+опція перед іменем команди); TOON-енкодер 005 без кінцевого `\n`, команда дописує один `\n` (рядки беруться в лапки лише там, де цього вимагає TOON, напр. через `,`); JSON — один
 об'єкт в один рядок; помилка — `arv: <текст>\n` у stderr, stdout порожній, код 1.
 
 ## Коди виходу
@@ -38,7 +38,7 @@ review: r_12
 kind: new
 status: pending
 waiting: 1
-next: "Propose the remaining lessons with arv lesson propose <thread> --title <title> -m <text>."
+next: Propose the remaining lessons with arv lesson propose <thread> --title <title> -m <text>.
 ```
 
 - `kind` — `new` або `repeat`; для `repeat` після `kind` іде `repeats: <lesson-id>`.

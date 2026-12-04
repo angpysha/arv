@@ -30,6 +30,27 @@ public static class NextHints
     /// <summary><c>reply</c> left no open threads in the review.</summary>
     public const string ReplyDone = "Run arv submit -m <summary> to submit the fixes.";
 
+    /// <summary>Approved, and marked threads wait for lesson proposals (007 contracts/cli.md).</summary>
+    public const string ApprovedWithLessons =
+        "Approved. Propose each lesson with arv lesson propose <thread> --title <title> -m <text>, then commit without changing files.";
+
+    /// <summary><c>lesson propose</c> left other marked threads waiting for a proposal.</summary>
+    public const string LessonProposeRemaining =
+        "Propose the remaining lessons with arv lesson propose <thread> --title <title> -m <text>.";
+
+    /// <summary><c>lesson propose</c> left no marked threads waiting.</summary>
+    public const string LessonProposeDone = "The human approves lessons in the UI. Continue with the review.";
+
+    /// <summary><c>lesson list</c>.</summary>
+    public const string LessonList = "When a marked thread repeats a lesson, run arv lesson propose <thread> --repeats <id>.";
+
+    /// <summary>Pending verdict, and marked threads wait for lesson proposals; <paramref name="reviewId"/> is formatted.</summary>
+    public static string PendingWithLessons(string reviewId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(reviewId);
+        return $"Propose each lesson with arv lesson propose <thread> --title <title> -m <text>, then run arv wait {reviewId}.";
+    }
+
     /// <summary>Verdict of the latest round is <c>pending</c>; <paramref name="reviewId"/> is already formatted (<c>r_12</c>).</summary>
     public static string Pending(string reviewId)
     {
