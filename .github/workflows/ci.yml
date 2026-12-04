@@ -38,6 +38,13 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
+      - name: Web tests
+        shell: bash
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
       - name: Publish (Native AOT)
         shell: bash
         run: |
