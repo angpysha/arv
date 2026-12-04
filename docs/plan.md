@@ -129,6 +129,7 @@ next: "…"
 
 - `GET /reviews`, `GET /reviews/{id}`
 - `GET /reviews/{id}/rounds/{n}/diff` і `GET /reviews/{id}/diff?from={n}&to={m}`
+- `GET /reviews/{id}/rounds/{n}/file?path=` — текст файлу зі знімка раунду для markdown-превʼю (рішення власника 2026-12-04)
 - `POST /reviews/{id}/threads`, `POST /threads/{id}/comments`, `PATCH /threads/{id}`
 - `POST /reviews/{id}/rounds/{n}/verdict`
 - `GET /events` (SSE: новий раунд, новий коментар, зміна вердикту, зміна треда — статус і урок, зміна статусу рев'ю). Події — підказки для перечитування стану; після перепідключення UI перечитує стан, повтору пропущених подій немає (003)
@@ -152,7 +153,7 @@ next: "…"
 |---|---|---|
 | 007 | `lessons` | уроки з позначених коментарів: агент пропонує формулювання, людина затверджує; текстові файли в `.arv/lessons/`; лічильник повторень |
 | 008 | `lesson-export` | експорт уроків у `AGENTS.md`, скіли, пропозиції хуків і лінт-правил |
-| 009 | `artifact-review` | рев'ю `spec.md`, `plan.md`, `tasks.md`: `kind`, фільтр шляхів (`submit --paths <glob>`, перенесено з 4.3), рендер markdown, експорт у constitution |
+| 009 | `artifact-review` | рев'ю `spec.md`, `plan.md`, `tasks.md`: `kind`, фільтр шляхів (`submit --paths <glob>`, перенесено з 4.3), експорт у constitution. Рендер markdown зроблено раніше (2026-12-04): перемикач Diff/Preview для `.md` у UI 004, текст з ендпоінта `…/rounds/{n}/file` (4.4); 009 будує на ньому |
 | 010 | `mcp` | stdio MCP-сервер поверх тих самих операцій |
 
 ## 6. Порядок і паралельність

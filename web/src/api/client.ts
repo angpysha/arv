@@ -5,6 +5,7 @@ import type {
   CreateThreadBody,
   Comment,
   Diff,
+  FileContent,
   PatchThreadBody,
   ReviewList,
   ReviewState,
@@ -68,6 +69,11 @@ export function getReview(id: string, signal?: AbortSignal): Promise<ReviewState
 /** `GET /api/reviews/{id}/rounds/{n}/diff` (round diff from its base). */
 export function getRoundDiff(id: string, n: number, signal?: AbortSignal): Promise<Diff> {
   return request<Diff>('GET', `/api/reviews/${enc(id)}/rounds/${n}/diff`, undefined, signal)
+}
+
+/** `GET /api/reviews/{id}/rounds/{n}/file?path=` (file text of a round snapshot, for the preview). */
+export function getRoundFile(id: string, n: number, path: string, signal?: AbortSignal): Promise<FileContent> {
+  return request<FileContent>('GET', `/api/reviews/${enc(id)}/rounds/${n}/file?path=${enc(path)}`, undefined, signal)
 }
 
 /** `GET /api/reviews/{id}/diff?from=&to=` (interdiff). */

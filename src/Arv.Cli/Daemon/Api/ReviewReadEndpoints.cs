@@ -38,6 +38,16 @@ internal static class ReviewReadEndpoints
                 ctx, StatusCodes.Status200OK, ApiMapper.ToDto(id, null, round, diff), ApiJsonContext.Default.DiffDto);
         });
 
+        router.Map(HttpMethods.Get, "/api/reviews/{id}/rounds/{n}/file", (ctx, args) =>
+        {
+            var id = ApiRequests.ReviewIdFrom(args[0]);
+            var round = ApiRequests.RoundFrom(args[1]);
+            var path = ApiRequests.RequiredQuery(ctx, "path");
+            var text = options.CreateService().GetRoundFile(id, round, path);
+            return ApiErrors.WriteJsonAsync(
+                ctx, StatusCodes.Status200OK, new FileContentDto(id.Format(), round, path, text), ApiJsonContext.Default.FileContentDto);
+        });
+
         router.Map(HttpMethods.Get, "/api/reviews/{id}/diff", (ctx, args) =>
         {
             var id = ApiRequests.ReviewIdFrom(args[0]);

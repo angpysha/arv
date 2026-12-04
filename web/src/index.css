@@ -14,3 +14,42 @@
     @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
   }
 }
+
+/* Markdown preview (ui/MarkdownPreview.tsx): GitHub-like reading typography. */
+@layer components {
+  .arv-markdown {
+    @apply max-w-[52rem] text-[15px] leading-relaxed text-zinc-800 dark:text-zinc-200;
+    /* break-word, not anywhere: anywhere shrinks table columns to one letter. */
+    overflow-wrap: break-word;
+  }
+  .arv-markdown > :first-child { @apply mt-0; }
+  .arv-markdown > :last-child { @apply mb-0; }
+  .arv-markdown h1, .arv-markdown h2, .arv-markdown h3,
+  .arv-markdown h4, .arv-markdown h5, .arv-markdown h6 {
+    @apply mt-6 mb-3 font-semibold leading-tight text-zinc-900 dark:text-zinc-50;
+  }
+  .arv-markdown h1 { @apply border-b border-zinc-200 pb-2 text-2xl dark:border-zinc-800; }
+  .arv-markdown h2 { @apply border-b border-zinc-200 pb-1.5 text-xl dark:border-zinc-800; }
+  .arv-markdown h3 { @apply text-lg; }
+  .arv-markdown h4 { @apply text-base; }
+  .arv-markdown h5, .arv-markdown h6 { @apply text-sm; }
+  .arv-markdown p, .arv-markdown ul, .arv-markdown ol, .arv-markdown blockquote,
+  .arv-markdown pre, .arv-markdown table { @apply my-3; }
+  .arv-markdown ul { @apply list-disc pl-6; }
+  .arv-markdown ol { @apply list-decimal pl-6; }
+  .arv-markdown li { @apply my-0.5; }
+  .arv-markdown li > input[type="checkbox"] { @apply mr-1.5 align-middle; }
+  .arv-markdown a { @apply text-indigo-600 underline-offset-2 hover:underline dark:text-indigo-400; }
+  .arv-markdown .md-link-off { @apply text-indigo-600/80 dark:text-indigo-400/80; }
+  .arv-markdown .md-image { @apply rounded bg-zinc-100 px-1 text-[13px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400; }
+  .arv-markdown strong { @apply font-semibold text-zinc-900 dark:text-zinc-50; }
+  .arv-markdown blockquote { @apply border-l-4 border-zinc-200 pl-4 text-zinc-500 dark:border-zinc-700 dark:text-zinc-400; }
+  .arv-markdown hr { @apply my-6 border-zinc-200 dark:border-zinc-800; }
+  .arv-markdown code { @apply rounded bg-zinc-100 px-1 py-0.5 font-mono text-[13px] dark:bg-zinc-800; }
+  .arv-markdown pre { @apply overflow-x-auto rounded-lg bg-zinc-100 p-3 text-[13px] leading-snug dark:bg-zinc-800/70; }
+  .arv-markdown pre code { @apply bg-transparent p-0; }
+  .arv-markdown table { @apply block w-max max-w-full overflow-x-auto border-collapse text-sm; }
+  .arv-markdown th, .arv-markdown td { @apply border border-zinc-200 px-3 py-1.5 text-left align-top dark:border-zinc-700; }
+  .arv-markdown th { @apply bg-zinc-50 font-semibold dark:bg-zinc-800/60; }
+  .arv-markdown tr:nth-child(2n) td { @apply bg-zinc-50/60 dark:bg-zinc-800/30; }
+}

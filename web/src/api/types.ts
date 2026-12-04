@@ -194,3 +194,11 @@ export const API_EVENT_TYPES: readonly ApiEventType[] = [
   'thread.updated',
   'review.updated',
 ]
+
+/** `GET /api/reviews/{id}/rounds/{n}/file?path=`: file text in that round's snapshot. */
+export interface FileContent {
+  review: string
+  round: number
+  path: string
+  text: string
+}

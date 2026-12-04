@@ -5,6 +5,8 @@ import { canCommentSide, lineKey, type LineKey } from '../lib/placement'
 import type { View } from '../lib/route'
 import { rejectionMessage, selectRange, type LinePick, type Selection } from '../lib/selection'
 import { DiffTable, type LineRange } from './DiffTable'
+import { isMarkdownPath } from '../lib/markdown'
+import { MarkdownPreview } from './MarkdownPreview'
 import { ChangeCounters, FileStatusIcon, FileTag } from './FileList'
 import { IconChat, IconChevron, IconFile, IconFileBinary, IconLayers } from './icons'
 import { Button, focusRing } from './kit'
@@ -14,6 +16,8 @@ import type { ThreadActions } from './ThreadCard'
 export type Commentable = { ok: true } | { ok: false; reason: string }
 
 export interface FileDiffProps {
+  /** Review id, for the markdown preview's file request. */
+  review: string
   file: DiffFile
   /** Threads placed in this file: `"side:line"` (line_end) → threads, sorted by id. */
   placed: Map<LineKey, Thread[]>
@@ -42,10 +46,14 @@ const placeholderText: Record<FilePlaceholder, { title: string; body: string }> 
 }
 
 /** One file of the diff: sticky header, placeholder or hunks with threads (FR-009–FR-016). */
-export function FileDiff({ file, placed, view, shownRound, commentable, readOnly, collapsed, onToggle, onCreateThread, actions }: FileDiffProps) {
+export function FileDiff({ review, file, placed, view, shownRound, commentable, readOnly, collapsed, onToggle, onCreateThread, actions }: FileDiffProps) {
   const lineCount = useMemo(() => diffLineCount(file), [file])
   const isCollapsed = collapsed ?? lineCount > COLLAPSE_THRESHOLD
   const placeholder = filePlaceholder(file)
+  // Markdown files can be read rendered; the text comes from the shown round's snapshot.
+  const canPreview = isMarkdownPath(file.path) && file.status !== 'deleted' && !file.is_binary
+  const [preview, setPreview] = useState(false)
+  const showPreview = canPreview && preview
 
   const [selection, setSelection] = useState<Selection | null>(null)
   const [hint, setHint] = useState<{ hunk: number; index: number; message: string } | null>(null)
@@ -151,10 +159,13 @@ export function FileDiff({ file, placed, view, shownRound, commentable, readOnly
         collapsed={isCollapsed}
         onToggle={() => onToggle(!isCollapsed)}
         openThreads={threadCount}
+        preview={canPreview ? { on: showPreview, set: (on: boolean) => { setPreview(on); if (on && isCollapsed) onToggle(false) } } : null}
         note={!commentable.ok && !placeholder ? commentable.reason : null}
       />
 
-      {!isCollapsed &&
+      {!isCollapsed && showPreview && <MarkdownPreview review={review} round={shownRound} path={file.path} />}
+
+      {!isCollapsed && !showPreview &&
         (placeholder ? (
           <Placeholder icon={placeholder === 'binary' ? <IconFileBinary size={22} /> : placeholder === 'too_large' ? <IconLayers size={22} /> : <IconFile size={22} />}>
             <p className="font-medium text-zinc-700 dark:text-zinc-300">{placeholderText[placeholder].title}</p>
@@ -187,7 +198,7 @@ export function FileDiff({ file, placed, view, shownRound, commentable, readOnly
           </div>
         ))}
 
-      {isCollapsed && collapsed === undefined && !placeholder && (
+      {isCollapsed && collapsed === undefined && !placeholder && !showPreview && (
         <div className="flex flex-wrap items-center justify-center gap-3 border-t border-zinc-100 px-4 py-5 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
           <span>Large diff: {lineCount} lines, collapsed by default.</span>
           <Button size="sm" onClick={() => onToggle(false)}>
@@ -213,12 +224,15 @@ function FileHeader({
   collapsed,
   onToggle,
   openThreads,
+  preview,
   note,
 }: {
   file: DiffFile
   collapsed: boolean
   onToggle(): void
   openThreads: number
+  /** Diff/Preview switch for markdown files; null hides it. */
+  preview: { on: boolean; set(on: boolean): void } | null
   note: string | null
 }) {
   const { dir, base } = splitPath(file.path)
@@ -264,6 +278,28 @@ function FileHeader({
           </span>
         )}
         <ChangeCounters added={file.added} deleted={file.deleted} bar />
+        {preview && (
+          <div role="group" aria-label={`View of ${file.path}`} className="inline-flex overflow-hidden rounded-md border border-zinc-200 text-[11px] font-medium dark:border-zinc-700">
+            {(['Diff', 'Preview'] as const).map((label) => {
+              const active = (label === 'Preview') === preview.on
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => preview.set(label === 'Preview')}
+                  className={`px-2 py-0.5 ${focusRing} ${
+                    active
+                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                      : 'bg-white text-zinc-600 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
       {note && (
         <p className="w-full truncate pl-[3.25rem] text-[11px] text-zinc-500 dark:text-zinc-400" title={note}>
