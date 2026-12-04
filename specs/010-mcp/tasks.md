@@ -22,16 +22,16 @@ description: "Task list for 010 mcp"
 
 ## Phase 1: Setup
 
-- [ ] T001 [P] Тестовий клієнт `tests/Arv.Cli.Tests/TestSupport/McpClient.cs`: над парою `Stream` пише запити/нотифікації рядками, читає рядки у фоні, `Request(method, paramsJson) → JsonElement` з очікуванням відповіді за `id` (тайм-аут), `Notify`, `ReadRawLines` для перевірки рамкування
-- [ ] T002 [P] `tests/Arv.Cli.Tests/TestSupport/McpProcess.cs`: запуск apphost `arv mcp` (як `ArvProcess`) з двоспрямованими stdin/stdout (UTF-8 без BOM), stderr окремо, `CloseStdin()`, `WaitForExit(timeout)`; повертає `McpClient` над потоками процесу
+- [x] T001 [P] Тестовий клієнт `tests/Arv.Cli.Tests/TestSupport/McpClient.cs`: над парою `Stream` пише запити/нотифікації рядками, читає рядки у фоні, `Request(method, paramsJson) → JsonElement` з очікуванням відповіді за `id` (тайм-аут), `Notify`, `ReadRawLines` для перевірки рамкування
+- [x] T002 [P] `tests/Arv.Cli.Tests/TestSupport/McpProcess.cs`: запуск apphost `arv mcp` (як `ArvProcess`) з двоспрямованими stdin/stdout (UTF-8 без BOM), stderr окремо, `CloseStdin()`, `WaitForExit(timeout)`; повертає `McpClient` над потоками процесу
 
 ## Phase 2: Foundational — транспорт і протокол (етап рев'ю 3)
 
-- [ ] T003 `src/Arv.Cli/Mcp/JsonRpc.cs`: розбір рядка (`JsonDocument`, ліміт 4 MiB) у запит / нотифікацію / відповідь клієнта / невалідне повідомлення за contracts/mcp.md «Транспорт»; `id` як сирий токен (рядок або число, зокрема `0`); запис результату й помилки через `Utf8JsonWriter` в один рядок з `\n`, не-ASCII як є
-- [ ] T004 `src/Arv.Cli/Mcp/McpServer.cs`: цикл читання (`StreamReader` UTF-8, `\r\n`, порожні рядки пропускаються), методи `initialize` (узгодження версії, `serverInfo` з `VersionInfo`, `instructions`), `ping`, `tools/list`, `tools/call` (поки через `McpTools` без виконання), нотифікації, `-32601` для решти (зокрема `server/discover`); запис під замком; кінець stdin → повернення 0
-- [ ] T005 `src/Arv.Cli/Commands/McpCommand.cs` + рядок `new McpCommand(),` між `InitCommand` і `ReplyCommand` у `CommandRegistry.cs`: довідка, помилки аргументів (001 `ArgReader`), формат `Json` → JSON, інакше TOON; stdin/stdout процесу без BOM; `McpServer` не торкається `ctx.Repo`/`ctx.Store`
-- [ ] T006 [P] `tests/Arv.Cli.Tests/Mcp/McpProtocolTests.cs`: рамкування й `\r\n`; `initialize` для 4 підтримуваних версій, невідомої й відсутньої; `id` рядок/число/`0`; batch, не-JSON, довгий рядок, нотифікація без відповіді, відповідь клієнта ігнорується; `-32601` для `server/discover`; `tools/list` не створює `.arv/`; `arv mcp --help`, зайвий аргумент
-- [ ] T007 [P] `tests/Arv.Cli.Tests/Mcp/McpProcessTests.cs`: apphost — `initialize` + `tools/list` + закриття stdin → код 0 ≤ 1 с; stdout містить лише валідні рядки JSON-RPC; stderr порожній; вивід без BOM
+- [x] T003 `src/Arv.Cli/Mcp/JsonRpc.cs`: розбір рядка (`JsonDocument`, ліміт 4 MiB) у запит / нотифікацію / відповідь клієнта / невалідне повідомлення за contracts/mcp.md «Транспорт»; `id` як сирий токен (рядок або число, зокрема `0`); запис результату й помилки через `Utf8JsonWriter` в один рядок з `\n`, не-ASCII як є
+- [x] T004 `src/Arv.Cli/Mcp/McpServer.cs`: цикл читання (`StreamReader` UTF-8, `\r\n`, порожні рядки пропускаються), методи `initialize` (узгодження версії, `serverInfo` з `VersionInfo`, `instructions`), `ping`, `tools/list`, `tools/call` (поки через `McpTools` без виконання), нотифікації, `-32601` для решти (зокрема `server/discover`); запис під замком; кінець stdin → повернення 0
+- [x] T005 `src/Arv.Cli/Commands/McpCommand.cs` + рядок `new McpCommand(),` між `InitCommand` і `ReplyCommand` у `CommandRegistry.cs`: довідка, помилки аргументів (001 `ArgReader`), формат `Json` → JSON, інакше TOON; stdin/stdout процесу без BOM; `McpServer` не торкається `ctx.Repo`/`ctx.Store`
+- [x] T006 [P] `tests/Arv.Cli.Tests/Mcp/McpProtocolTests.cs`: рамкування й `\r\n`; `initialize` для 4 підтримуваних версій, невідомої й відсутньої; `id` рядок/число/`0`; batch, не-JSON, довгий рядок, нотифікація без відповіді, відповідь клієнта ігнорується; `-32601` для `server/discover`; `tools/list` не створює `.arv/`; `arv mcp --help`, зайвий аргумент
+- [x] T007 [P] `tests/Arv.Cli.Tests/Mcp/McpProcessTests.cs`: apphost — `initialize` + `tools/list` + закриття stdin → код 0 ≤ 1 с; stdout містить лише валідні рядки JSON-RPC; stderr порожній; вивід без BOM
 
 **Checkpoint**: сервер відповідає на протокол; інструменти ще не виконуються.
 
