@@ -31,6 +31,14 @@ Supported agents: Claude Code (`.claude/settings.json`) and GitHub Copilot — V
 Copilot CLI (`.github/hooks/arv.json`). Copilot CLI loads repository hooks only in a trusted folder,
 so trusting the folder is part of the gate there.
 
+## Install
+
+Beta builds for macOS (arm64) and Windows (x64) are attached to
+[GitHub releases](../../releases): download the archive for your platform, check it against
+`SHA256SUMS`, unpack it and put `arv` (`arv.exe`) on your `PATH`. The binaries are not signed yet:
+on macOS, clear the quarantine flag with `xattr -d com.apple.quarantine arv`; on Windows,
+SmartScreen may ask for confirmation.
+
 ## Build from source
 
 Requirements:
@@ -102,7 +110,11 @@ dotnet test                 # .NET tests
 cd web && npm ci && npm test   # UI tests
 ```
 
-`ARV_PUBLISH_TEST=1 dotnet test` also runs the Native AOT publish tests. Design decisions and specs
+`ARV_PUBLISH_TEST=1 dotnet test` also runs the Native AOT publish tests.
+
+CI scans the whole history for secrets with [gitleaks](https://github.com/gitleaks/gitleaks)
+(config: `.gitleaks.toml`). To check locally before each commit, add a `.git/hooks/pre-commit`
+that runs `gitleaks git --pre-commit --staged --redact`. Design decisions and specs
 live in `docs/plan.md` and `specs/` (in Ukrainian). This repository reviews its own changes with arv.
 
 ## License
