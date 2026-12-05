@@ -49,9 +49,9 @@ description: "Task list for 010 mcp"
 
 ## Phase 4: US4 — паралельність і скасування (P2, етап рев'ю 5)
 
-- [ ] T015 `src/Arv.Cli/Waiting/VerdictWaiter.cs`: `Wait(id, initial, timeout, CancellationToken = default)` — очікування через `token.WaitHandle.WaitOne`, після скасування `OperationCanceledException`; `src/Arv.Cli/Commands/WaitCommand.cs`: конструктор `WaitCommand(CancellationToken cancellation = default)`; вивід і коди CLI без змін; тест скасування в `tests/Arv.Cli.Tests/WaitCommandTests.cs`
-- [ ] T016 `McpServer`: активні виклики `id → CancellationTokenSource`; `notifications/cancelled` скасовує і прибирає відповідь; кінець stdin скасовує всі, чекає ≤ 1 с і повертає 0
-- [ ] T017 [P] `tests/Arv.Cli.Tests/Mcp/McpConcurrencyTests.cs` (SC-004): під час `wait` (`timeout: 30`) `ping` і `show` відповідають ≤ 1 с; скасування `wait` → немає відповіді, наступний `ping` ≤ 1 с; кінець stdin під час `wait` → вихід ≤ 1 с (у процесі й через apphost); два одночасні `submit` → коректні раунди; скасування невідомого id ігнорується
+- [x] T015 `src/Arv.Cli/Waiting/VerdictWaiter.cs`: `Wait(id, initial, timeout, CancellationToken = default)` — очікування через `token.WaitHandle.WaitOne`, після скасування `OperationCanceledException`; `src/Arv.Cli/Commands/WaitCommand.cs`: конструктор `WaitCommand(CancellationToken cancellation = default)`; вивід і коди CLI без змін; тест скасування в `tests/Arv.Cli.Tests/WaitCommandTests.cs`
+- [x] T016 `McpServer`: активні виклики `id → CancellationTokenSource`; `notifications/cancelled` скасовує і прибирає відповідь; кінець stdin скасовує всі, чекає ≤ 1 с і повертає 0
+- [x] T017 [P] `tests/Arv.Cli.Tests/Mcp/McpConcurrencyTests.cs` (SC-004): під час `wait` (`timeout: 30`) `ping` і `show` відповідають ≤ 1 с; скасування `wait` → немає відповіді, наступний `ping` ≤ 1 с; кінець stdin під час `wait` → вихід ≤ 1 с (у процесі й через apphost); два одночасні `submit` → коректні раунди; скасування невідомого id ігнорується
 
 ## Phase 5: US5 і Polish (етап рев'ю 6)
 

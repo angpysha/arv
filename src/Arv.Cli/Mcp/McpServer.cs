@@ -20,12 +20,16 @@ internal sealed class McpServer
         + "and submit again. After approval commit exactly the approved files with git in the shell. Tool results are "
         + "the arv CLI output; the next field names CLI commands, each matching the tool of the same name.";
 
+    /// <summary>How long the end of stdin waits for cancelled calls to stop (contracts/mcp.md, SC-004).</summary>
+    private static readonly TimeSpan ShutdownLimit = TimeSpan.FromSeconds(1);
+
     private static readonly string[] SupportedProtocolVersions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
     private readonly Stream input;
     private readonly Stream output;
     private readonly Lock writeLock = new();
     private readonly ConcurrentDictionary<Task, byte> calls = new();
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> active = new(StringComparer.Ordinal);
 
     public McpServer(Stream input, Stream output, OutputFormat format, string workingDirectory, Func<string, string?> getEnvironmentVariable)
     {
@@ -68,8 +72,13 @@ internal sealed class McpServer
             Handle(message);
         }
 
-        // Tool calls still running get to finish and answer before the server returns.
-        Task.WaitAll([.. calls.Keys]);
+        // End of stdin: cancel every running call and give them up to a second to stop; none of them answers.
+        foreach (var cts in active.Values)
+        {
+            Cancel(cts);
+        }
+
+        Task.WaitAll([.. calls.Keys], ShutdownLimit);
         return Dispatcher.ExitOk;
     }
 
@@ -82,6 +91,9 @@ internal sealed class McpServer
                 return;
             case JsonRpcKind.Invalid:
                 Send(JsonRpc.Error(message.Id, JsonRpc.InvalidRequest, "Invalid Request"));
+                return;
+            case JsonRpcKind.Notification when string.Equals(message.Method, "notifications/cancelled", StringComparison.Ordinal):
+                HandleCancelled(message.Params);
                 return;
             case JsonRpcKind.Response:
             case JsonRpcKind.Notification:
@@ -155,20 +167,68 @@ internal sealed class McpServer
             return;
         }
 
+        var cts = new CancellationTokenSource();
+        var tracked = active.TryAdd(id, cts);
         var call = Task.Run(() =>
         {
-            var line = ToolResultLine(id, ToolRunner.Run(argv, WorkingDirectory, GetEnvironmentVariable));
             try
             {
-                Send(line);
+                var result = ToolRunner.Run(argv, WorkingDirectory, GetEnvironmentVariable, ToolRunner.CommandsFor(cts.Token));
+                if (!cts.IsCancellationRequested)
+                {
+                    Send(ToolResultLine(id, result));
+                }
             }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException)
             {
                 // The client is gone; there is no one left to answer.
             }
+            finally
+            {
+                if (tracked)
+                {
+                    active.TryRemove(new KeyValuePair<string, CancellationTokenSource>(id, cts));
+                }
+
+                lock (cts)
+                {
+                    cts.Dispose();
+                }
+            }
         });
         calls.TryAdd(call, 0);
         call.ContinueWith(t => calls.TryRemove(t, out _), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// <c>notifications/cancelled</c>: cancels the running call with that <c>requestId</c> (string or number, matched
+    /// by its JSON text), so it sends no response; unknown or finished ids are ignored.
+    /// </summary>
+    private void HandleCancelled(JsonElement? @params)
+    {
+        if (@params is { ValueKind: JsonValueKind.Object } p
+            && p.TryGetProperty("requestId", out var requestId)
+            && requestId.ValueKind is JsonValueKind.String or JsonValueKind.Number
+            && active.TryGetValue(requestId.GetRawText(), out var cts))
+        {
+            Cancel(cts);
+        }
+    }
+
+    private static void Cancel(CancellationTokenSource cts)
+    {
+        // The call's own finally may dispose the source at the same moment.
+        lock (cts)
+        {
+            try
+            {
+                cts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Already finished.
+            }
+        }
     }
 
     private static byte[] ToolResultLine(string id, ToolResult result) =>

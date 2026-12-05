@@ -14,6 +14,21 @@ internal static class ToolRunner
     /// <summary>The CLI commands plus <see cref="ReviewsCommand"/>, which only MCP reaches.</summary>
     public static IReadOnlyList<ICommand> Commands { get; } = [.. CommandRegistry.All, new ReviewsCommand()];
 
+    /// <summary>
+    /// <see cref="Commands"/> for one call: <c>wait</c> is replaced by a <see cref="WaitCommand"/> bound to
+    /// <paramref name="cancellation"/>, so cancelling the call ends its wait (contracts/mcp.md "Скасування").
+    /// </summary>
+    public static IReadOnlyList<ICommand> CommandsFor(CancellationToken cancellation)
+    {
+        var commands = new List<ICommand>(Commands.Count);
+        foreach (var command in Commands)
+        {
+            commands.Add(command is WaitCommand ? new WaitCommand(cancellation) : command);
+        }
+
+        return commands;
+    }
+
     public static ToolResult Run(
         IReadOnlyList<string> argv,
         string workingDirectory,
