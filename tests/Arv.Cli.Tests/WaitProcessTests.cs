@@ -6,8 +6,9 @@ using Arv.TestSupport;
 namespace Arv.Cli.Tests;
 
 /// <summary>
-/// Done criterion of spec 005 ("wait wakes up after the verdict", SC-002) and SC-003/SC-006, with
+/// Done criterion of spec 005 ("wait wakes up after the verdict", SC-002) and SC-003, with
 /// <c>arv wait</c> as a separate process and the verdict written by another process's connection.
+/// CPU use while waiting (SC-006) is measured in Arv.Performance.Tests.
 /// </summary>
 [TestClass]
 public sealed class WaitProcessTests
@@ -87,24 +88,5 @@ public sealed class WaitProcessTests
         Assert.AreEqual(3, result.ExitCode, result.Stderr);
         Assert.IsTrue(sw.Elapsed >= TimeSpan.FromSeconds(2) && sw.Elapsed < TimeSpan.FromSeconds(3.5), $"took {sw.Elapsed}");
         StringAssert.EndsWith(ArvRepoHelpers.Lf(result.Stdout), "next: No verdict yet. Run arv wait r_1 again.\n");
-    }
-
-    /// <summary>SC-006 (waiting costs ≤ 1% of a core); the bound is loose to absorb process start-up.</summary>
-    [TestMethod]
-    [TestCategory("perf")]
-    public void Wait_IdleWaiting_UsesLittleCpu()
-    {
-        using var repo = FeatureRepoWithReview(out _);
-        using var process = StartWait(repo, "r_1", "--timeout", "5");
-        _ = process.StandardOutput.ReadToEndAsync();
-        _ = process.StandardError.ReadToEndAsync();
-
-        // Sample while the process still runs: some platforms refuse TotalProcessorTime after exit.
-        Thread.Sleep(4000);
-        Assert.IsFalse(process.HasExited, "wait exited early");
-        var cpu = process.TotalProcessorTime;
-        Assert.IsTrue(process.WaitForExit(TimeSpan.FromSeconds(15)));
-        Assert.AreEqual(3, process.ExitCode);
-        Assert.IsTrue(cpu < TimeSpan.FromMilliseconds(200), $"wait used {cpu} of CPU in its first 4 s");
     }
 }
