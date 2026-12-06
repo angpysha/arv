@@ -4,7 +4,7 @@ using Arv.Cli.Tests.TestSupport;
 using Arv.TestSupport;
 using static Arv.Cli.Tests.TestSupport.ArvRepoHelpers;
 
-namespace Arv.Cli.Tests;
+namespace Arv.Performance.Tests;
 
 /// <summary>
 /// SC-007: <c>submit</c> with 1 000 tracked files and 50 changed under 2 s, <c>show</c> under 300 ms.
@@ -14,8 +14,12 @@ namespace Arv.Cli.Tests;
 [TestClass]
 [DoNotParallelize]
 [TestCategory("perf")]
-public sealed class PerformanceTests
+public sealed class CliPerformanceTests
 {
+    /// <summary>Performance tests run only with ARV_PERF_TEST=1.</summary>
+    [TestInitialize]
+    public void RequirePerfTest() => PerfGate.Require();
+
     private const int TrackedFiles = 1_000;
     private const int ChangedFiles = 50;
     private const double DebugFactor = 3;

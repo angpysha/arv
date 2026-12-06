@@ -34,6 +34,17 @@ public sealed class WaitCommand : ICommand
     private static readonly string[] Flags = ["--help", "-h"];
     private static readonly string[] Options = ["--timeout"];
 
+    private readonly CancellationToken cancellation;
+
+    /// <param name="cancellation">
+    /// Ends a running wait (010: one instance per MCP call, cancelled by <c>notifications/cancelled</c> or the end of
+    /// stdin); the CLI uses the default, which never cancels. Output and exit codes are unchanged.
+    /// </param>
+    public WaitCommand(CancellationToken cancellation = default)
+    {
+        this.cancellation = cancellation;
+    }
+
     public string Name => "wait";
 
     public string Summary => "Wait for the human verdict on a review";
@@ -67,7 +78,7 @@ public sealed class WaitCommand : ICommand
         }
 
         var waiter = new VerdictWaiter(ctx.Store, ReviewLookup.Service(ctx));
-        var outcome = waiter.Wait(reviewId, initial, TimeSpan.FromSeconds(timeout));
+        var outcome = waiter.Wait(reviewId, initial, TimeSpan.FromSeconds(timeout), cancellation);
         var state = outcome.State;
         var next = outcome.TimedOut ? NextHints.WaitTimeout(reviewId.Format()) : ShowOutput.Next(state);
 

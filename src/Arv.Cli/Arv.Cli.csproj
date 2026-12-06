@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Arv.Cli.Tests" />
+    <InternalsVisibleTo Include="Arv.Performance.Tests" />
   </ItemGroup>
 
   <!--

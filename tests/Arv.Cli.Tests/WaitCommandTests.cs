@@ -398,4 +398,78 @@ public sealed class WaitCommandTests
         Assert.IsTrue(Waiting.VerdictWaiter.IsDecided(
             new ReviewState(review with { Status = ReviewStatus.Closed }, [R(Arv.Core.Reviews.Verdict.Pending)], [])));
     }
+
+    // ---- cancellation (010 T015) -----------------------------------------------------------
+
+    private static (int Code, string Out, string Err) RunCancellable(TempGitRepo repo, CancellationToken token, params string[] args)
+    {
+        var commands = CommandRegistry.All.Select(c => c is WaitCommand ? new WaitCommand(token) : c).ToList();
+        var @out = new StringWriter();
+        var err = new StringWriter();
+        var code = Dispatcher.Run(args, commands, new ConsoleIo(@out, err, repo.Root, _ => null, stdoutIsRedirected: true));
+        return (code, @out.ToString(), err.ToString());
+    }
+
+    [TestMethod]
+    public void Cancellation_EndsARunningWait_WithinOneSecond_WithoutOutput()
+    {
+        using var repo = FeatureRepo();
+        Submit(repo, "s");
+        using var cts = new CancellationTokenSource();
+
+        var run = Task.Run(() => RunCancellable(repo, cts.Token, "wait", "--timeout", "30"));
+        Thread.Sleep(500);
+        Assert.IsFalse(run.IsCompleted, "the wait must still be running before the cancel");
+        var stopwatch = Stopwatch.StartNew();
+        cts.Cancel();
+
+        Assert.IsTrue(run.Wait(TimeSpan.FromSeconds(5)), "the cancelled wait did not return");
+        stopwatch.Stop();
+        Assert.IsLessThanOrEqualTo(TimeSpan.FromSeconds(1), stopwatch.Elapsed, $"cancel took {stopwatch.Elapsed}");
+        var (code, @out, _) = run.Result;
+        Assert.AreEqual(1, code);
+        Assert.AreEqual(string.Empty, @out);
+    }
+
+    [TestMethod]
+    public void Cancellation_BeforeTheWait_ReturnsAtOnce()
+    {
+        using var repo = FeatureRepo();
+        Submit(repo, "s");
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var stopwatch = Stopwatch.StartNew();
+        var (code, @out, _) = RunCancellable(repo, cts.Token, "wait", "--timeout", "30");
+
+        Assert.AreEqual(1, code);
+        Assert.AreEqual(string.Empty, @out);
+        Assert.IsLessThan(TimeSpan.FromSeconds(1), stopwatch.Elapsed);
+    }
+
+    [TestMethod]
+    public void Cancellation_TokenThatIsNeverCancelled_KeepsCliBehaviour()
+    {
+        using var repo = FeatureRepo();
+        var id = Submit(repo, "s");
+        Verdict(repo, id, Arv.Core.Reviews.Verdict.Approved);
+        using var cts = new CancellationTokenSource();
+
+        Assert.AreEqual(Run(repo, "wait"), RunCancellable(repo, cts.Token, "wait"));
+        Assert.AreEqual(Run(repo, "wait", "--timeout", "0"), RunCancellable(repo, cts.Token, "wait", "--timeout", "0"));
+    }
+
+    [TestMethod]
+    public void VerdictWaiter_Cancelled_ThrowsOperationCanceled()
+    {
+        using var repo = FeatureRepo();
+        var id = Submit(repo, "s");
+        using var s = new OpenedService(repo);
+        var waiter = new Waiting.VerdictWaiter(s.Store, s.Service);
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+
+        var stopwatch = Stopwatch.StartNew();
+        Assert.ThrowsExactly<OperationCanceledException>(() => waiter.Wait(id, s.Service.Get(id), TimeSpan.FromSeconds(30), cts.Token));
+        Assert.IsLessThan(TimeSpan.FromSeconds(2), stopwatch.Elapsed);
+    }
 }

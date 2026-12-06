@@ -42,10 +42,13 @@ public sealed class VerdictWaiter
     /// <summary>
     /// Waits for <paramref name="id"/> up to <paramref name="timeout"/>; <see cref="TimeSpan.Zero"/> checks once.
     /// <paramref name="initial"/> is the state the caller already read, so the review is loaded once at start.
+    /// <paramref name="cancellation"/> (010, MCP <c>notifications/cancelled</c>) ends the wait within one poll
+    /// interval with <see cref="OperationCanceledException"/>.
     /// </summary>
-    public WaitOutcome Wait(ReviewId id, ReviewState initial, TimeSpan timeout)
+    public WaitOutcome Wait(ReviewId id, ReviewState initial, TimeSpan timeout, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(initial);
+        cancellation.ThrowIfCancellationRequested();
         if (IsDecided(initial) || timeout <= TimeSpan.Zero)
         {
             return new WaitOutcome(initial, TimedOut: !IsDecided(initial));
@@ -68,7 +71,17 @@ public sealed class VerdictWaiter
                 return new WaitOutcome(state, TimedOut: !IsDecided(state));
             }
 
-            Thread.Sleep(remaining < PollInterval ? remaining : PollInterval);
+            var delay = remaining < PollInterval ? remaining : PollInterval;
+            if (cancellation.CanBeCanceled)
+            {
+                cancellation.WaitHandle.WaitOne(delay);
+                cancellation.ThrowIfCancellationRequested();
+            }
+            else
+            {
+                Thread.Sleep(delay);
+            }
+
             var current = TryReadVersion(watch);
             if (current is null || version is null || current != version)
             {
