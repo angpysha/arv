@@ -31,6 +31,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Arv.Cli.Tests" />
     <InternalsVisibleTo Include="Arv.Performance.Tests" />
+    <InternalsVisibleTo Include="Arv.Concurrency.Tests" />
   </ItemGroup>
 
   <!--

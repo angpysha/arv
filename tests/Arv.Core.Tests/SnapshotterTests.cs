@@ -325,4 +325,13 @@ public sealed class SnapshotterTests
 
     private static string[] TempIndexFiles() =>
         Directory.EnumerateFiles(Path.GetTempPath(), "arv-index-*").ToArray();
+
+    // Parallel submits on Windows CI (MultiProcessTests.ParallelSubmit_*) failed with the first message.
+    [TestMethod]
+    [DataRow("error: unable to write file .git/objects/40/cfec50bc867335aff77c66859999807483a537: Permission denied\n", true)]
+    [DataRow("error: insufficient permission for adding an object to repository database .git/objects\n", true)]
+    [DataRow("fatal: not a valid object name HEAD\n", false)]
+    [DataRow("error: unable to write file index.lock: Permission denied\n", false)]
+    public void IsConcurrentObjectWriteFailure_RecognizesBusyObjectFiles(string stderr, bool expected) =>
+        Assert.AreEqual(expected, Snapshotter.IsConcurrentObjectWriteFailure(stderr));
 }

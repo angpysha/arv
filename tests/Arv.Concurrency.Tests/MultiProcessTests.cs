@@ -1,14 +1,20 @@
+using Arv.Cli;
+using Arv.Cli.Tests;
+using Arv.Core;
 using Arv.Cli.Tests.TestSupport;
 using Arv.TestSupport;
 using static Arv.Cli.Tests.TestSupport.ArvRepoHelpers;
 
-namespace Arv.Cli.Tests;
+namespace Arv.Concurrency.Tests;
 
 /// <summary>US5: concurrent <c>arv</c> processes (SC-005, CLI part of SC-006).</summary>
 [TestClass]
 [DoNotParallelize]
 public sealed class MultiProcessTests
 {
+    [TestInitialize]
+    public void RequireConcurrencyTest() => ConcurrencyGate.Require();
+
     private const int Parallelism = 10;
     private static readonly TimeSpan AllProcessesTimeout = TimeSpan.FromMinutes(3);
 

@@ -1,3 +1,5 @@
+using Arv.Core;
+using Arv.Core.Tests;
 using System.Globalization;
 using System.Text;
 using Arv.Core.Reviews;
@@ -6,7 +8,7 @@ using Arv.Core.Storage;
 using Arv.Core.Tests.TestSupport;
 using Arv.TestSupport;
 
-namespace Arv.Core.Tests;
+namespace Arv.Concurrency.Tests;
 
 /// <summary>
 /// US5, SC-006 (core part), research R-CONC-1: parallel <see cref="ReviewService.SubmitTree"/> calls
@@ -15,6 +17,9 @@ namespace Arv.Core.Tests;
 [TestClass]
 public sealed class ReviewServiceConcurrencyTests
 {
+    [TestInitialize]
+    public void RequireConcurrencyTest() => ConcurrencyGate.Require();
+
     private const int Parallelism = 10;
 
     // Generous: SQLite busy_timeout is 10 s; a hang must fail the test, not stall CI.

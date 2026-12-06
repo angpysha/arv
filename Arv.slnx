@@ -5,6 +5,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Arv.Cli.Tests/Arv.Cli.Tests.csproj" />
+    <Project Path="tests/Arv.Concurrency.Tests/Arv.Concurrency.Tests.csproj" />
     <Project Path="tests/Arv.Core.Tests/Arv.Core.Tests.csproj" />
     <Project Path="tests/Arv.Performance.Tests/Arv.Performance.Tests.csproj" />
   </Folder>

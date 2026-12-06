@@ -14,5 +14,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Arv.Core.Tests" />
+    <InternalsVisibleTo Include="Arv.Concurrency.Tests" />
   </ItemGroup>
 </Project>

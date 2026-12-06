@@ -1,3 +1,7 @@
+using Arv.Cli;
+using Arv.Cli.Tests;
+using Arv.Cli.Tests.Mcp;
+using Arv.Core;
 using System.Diagnostics;
 using System.Globalization;
 using Arv.Cli.Mcp;
@@ -6,7 +10,7 @@ using Arv.Core.Reviews;
 using Arv.TestSupport;
 using static Arv.Cli.Tests.Mcp.McpTestSupport;
 
-namespace Arv.Cli.Tests.Mcp;
+namespace Arv.Concurrency.Tests;
 
 /// <summary>
 /// SC-004 (T017): a long <c>wait</c> does not block other requests; <c>notifications/cancelled</c> ends it without a
@@ -15,6 +19,9 @@ namespace Arv.Cli.Tests.Mcp;
 [TestClass]
 public sealed class McpConcurrencyTests
 {
+    [TestInitialize]
+    public void RequireConcurrencyTest() => ConcurrencyGate.Require();
+
     private static readonly TimeSpan OneSecond = TimeSpan.FromSeconds(1);
 
     private const string LongWait = "{\"name\":\"wait\",\"arguments\":{\"timeout\":30}}";

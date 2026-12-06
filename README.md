@@ -116,6 +116,9 @@ Performance tests are separate from the unit tests and are skipped unless enable
 `ARV_PERF_TEST=1 dotnet test tests/Arv.Performance.Tests` (builds a Native AOT binary for the gate and
 startup checks; `ARV_PERF_BINARY=<path>` reuses an existing one).
 
+Concurrency tests (parallel threads and processes racing on one repository) are not repeatable, so they
+are separate too: `ARV_CONCURRENCY_TEST=1 dotnet test tests/Arv.Concurrency.Tests`.
+
 CI scans the whole history for secrets with [gitleaks](https://github.com/gitleaks/gitleaks)
 (config: `.gitleaks.toml`). To check locally before each commit, add a `.git/hooks/pre-commit`
 that runs `gitleaks git --pre-commit --staged --redact`. Design decisions and specs
