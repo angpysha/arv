@@ -4,12 +4,16 @@ using Arv.Cli.Tests.TestSupport;
 using Arv.TestSupport;
 using static Arv.Cli.Tests.Mcp.McpTestSupport;
 
-namespace Arv.Cli.Tests.Mcp;
+namespace Arv.Performance.Tests;
 
 /// <summary>SC-006 (T018): <c>show</c> through the <c>arv mcp</c> apphost answers within 1 s in a repository with 50 reviews.</summary>
 [TestClass]
 public sealed class McpPerformanceTests
 {
+    /// <summary>Performance tests run only with ARV_PERF_TEST=1.</summary>
+    [TestInitialize]
+    public void RequirePerfTest() => PerfGate.Require();
+
     private const int Reviews = 50;
     private static readonly TimeSpan Bound = TimeSpan.FromSeconds(1);
 

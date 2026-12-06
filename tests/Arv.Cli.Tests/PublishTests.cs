@@ -6,16 +6,12 @@ using Arv.Cli.Tests.TestSupport;
 namespace Arv.Cli.Tests;
 
 /// <summary>
-/// Native AOT publication checks (FR-002, FR-003, FR-032, SC-001..SC-003). Slow; enabled only with
-/// <c>ARV_PUBLISH_TEST=1</c>.
+/// Native AOT publication checks (FR-002, FR-003, FR-032, SC-001, SC-002). Slow; enabled only with
+/// <c>ARV_PUBLISH_TEST=1</c>. Startup time (SC-003) is measured in <c>Arv.Performance.Tests</c>.
 /// </summary>
 [TestClass]
 public sealed partial class PublishTests
 {
-    private const int TimingRuns = 5;
-    private const double LocalThresholdMs = 100;
-    private const double CiThresholdMs = 500;
-
     public TestContext TestContext { get; set; } = null!;
 
     [GeneratedRegex(@"IL[0-9]{4}")]
@@ -28,7 +24,7 @@ public sealed partial class PublishTests
 
     [TestMethod]
     [Timeout(20 * 60 * 1000, CooperativeCancellation = true)]
-    public void AotPublish_ProducesSingleWarningFreeExecutable_ThatStartsQuickly()
+    public void AotPublish_ProducesSingleWarningFreeExecutable()
     {
         RequirePublishPrerequisites();
 
@@ -148,24 +144,6 @@ public sealed partial class PublishTests
         Assert.AreEqual(0, first.ExitCode, first.Stderr);
         Assert.MatchesRegex(VersionLine(), first.Stdout);
         TestContext.WriteLine($"--version: {first.Stdout.TrimEnd()}");
-
-        // 4. Startup time: median of five runs after the warm-up above.
-        var timings = new double[TimingRuns];
-        for (var i = 0; i < TimingRuns; i++)
-        {
-            var sw = Stopwatch.StartNew();
-            var run = ArvProcess.RunExecutable(copy, isolated, ["--version"], null, TimeSpan.FromSeconds(30));
-            sw.Stop();
-            Assert.AreEqual(0, run.ExitCode, run.Stderr);
-            timings[i] = sw.Elapsed.TotalMilliseconds;
-        }
-
-        Array.Sort(timings);
-        var median = timings[TimingRuns / 2];
-        var threshold = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")) ? LocalThresholdMs : CiThresholdMs;
-        TestContext.WriteLine(Inv(
-            $"--version timings (ms, sorted): {string.Join(", ", timings.Select(t => Inv($"{t:F1}")))}; median {median:F1} ms; threshold {threshold} ms"));
-        Assert.IsLessThan(threshold, median, Inv($"median --version time {median:F1} ms exceeds {threshold} ms"));
 
         Assert.IsEmpty(
             Directory.EnumerateFileSystemEntries(isolated).Where(p => !string.Equals(p, copy, StringComparison.Ordinal)),

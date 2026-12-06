@@ -14,6 +14,10 @@
   <Target Name="ArvDropReferencePdbsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+      <!-- Windows: the ASP.NET Core runtime pack ships the IIS in-process module (ANCM). arv serve is a
+           self-hosted Kestrel daemon on 127.0.0.1 started from the CLI; it is never hosted by IIS, and
+           Native AOT apps do not support IIS hosting anyway. -->
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'aspnetcorev2_inprocess.dll'" />
     </ItemGroup>
   </Target>
 
@@ -26,6 +30,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Arv.Cli.Tests" />
+    <InternalsVisibleTo Include="Arv.Performance.Tests" />
   </ItemGroup>
 
   <!--
@@ -62,11 +67,16 @@
            Text="arv: ArvSkipWeb=true is not allowed for publish; the web UI must be embedded." />
     <Error Condition="'$(_IsPublishing)' == 'true' And !Exists('$(ArvWebDist)index.html')"
            Text="arv: web/dist/index.html is missing; publish requires the web build." />
+    <PropertyGroup>
+      <ArvPathSeparator>$([System.IO.Path]::DirectorySeparatorChar)</ArvPathSeparator>
+    </PropertyGroup>
     <ItemGroup>
       <ArvWebFile Include="$(ArvWebDist)**\*" />
-      <!-- Manifest paths must use '/', also on Windows where RecursiveDir uses '\'. -->
+      <!-- The manifest task splits TargetPath (= Link) on the native separator, so the link must use it:
+           '/' on macOS/Linux, '\' on Windows (where '/' would yield one file named 'webroot/index.html').
+           RecursiveDir already uses the native separator. -->
       <EmbeddedResource Include="@(ArvWebFile)"
-                        Link="webroot/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+                        Link="webroot$(ArvPathSeparator)%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
     <PropertyGroup Condition="'@(ArvWebFile)' != ''">
       <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>

@@ -7,7 +7,7 @@ using Arv.Cli.Tests.TestSupport;
 using Arv.Core.Reviews;
 using Arv.TestSupport;
 
-namespace Arv.Cli.Tests;
+namespace Arv.Performance.Tests;
 
 /// <summary>
 /// T015 / SC-004 on the native AOT binary: a hook call without commit/push/PR takes ≤ 50 ms (median of
@@ -27,84 +27,12 @@ public sealed class GatePerformanceTests
     private static readonly TimeSpan CommitBound = TimeSpan.FromSeconds(2);
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
-    private static TempDir? buildDir;
-    private static string? binary;
-
     public TestContext TestContext { get; set; } = null!;
-
-    [ClassCleanup]
-    public static void Cleanup() => buildDir?.Dispose();
 
     private static string Ms(TimeSpan t) => t.TotalMilliseconds.ToString("F1", CultureInfo.InvariantCulture);
 
-    /// <summary>The AOT binary: <c>ARV_PERF_BINARY</c>, or a fresh build (once per class).</summary>
-    private string Binary()
-    {
-        if (!string.Equals(Environment.GetEnvironmentVariable("ARV_PERF_TEST"), "1", StringComparison.Ordinal))
-        {
-            Assert.Inconclusive("Set ARV_PERF_TEST=1 to run the gate performance tests on the AOT binary.");
-        }
-
-        if (binary is not null)
-        {
-            return binary;
-        }
-
-        var given = Environment.GetEnvironmentVariable("ARV_PERF_BINARY");
-        if (!string.IsNullOrEmpty(given))
-        {
-            Assert.IsTrue(File.Exists(given), $"ARV_PERF_BINARY '{given}' does not exist");
-            TestContext.WriteLine($"binary: {given} (ARV_PERF_BINARY)");
-            return binary = given;
-        }
-
-        buildDir = new TempDir();
-        var outDir = Path.Combine(buildDir.Path, "out");
-        var repoRoot = RepoRootFinder.Find();
-        var dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
-        if (string.IsNullOrEmpty(dotnet) || !File.Exists(dotnet))
-        {
-            dotnet = OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet";
-        }
-
-        var env = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var key in Environment.GetEnvironmentVariables().Keys.Cast<string>())
-        {
-            // Variables inherited from an outer MSBuild/dotnet test invocation would steer the nested build.
-            if (key.StartsWith("MSBuild", StringComparison.OrdinalIgnoreCase))
-            {
-                env[key] = null;
-            }
-        }
-
-        // 'dotnet build -t:Publish' produces the same native AOT binary as 'dotnet publish' but without
-        // _IsPublishing, so ArvSkipWeb=true is accepted: the existing web/dist is embedded as is and
-        // npm never runs in web/ (another spec may be editing it). The gate does not touch the web UI.
-        var stopwatch = Stopwatch.StartNew();
-        var build = ArvProcess.RunExecutable(
-            dotnet,
-            repoRoot,
-            [
-                "build", Path.Combine(repoRoot, "src", "Arv.Cli"),
-                "-c", "Release",
-                "-r", RuntimeInformation.RuntimeIdentifier,
-                "-t:Publish",
-                "-p:ArvSkipWeb=true",
-                "-p:PublishDir=" + outDir + Path.DirectorySeparatorChar,
-                "--artifacts-path", Path.Combine(buildDir.Path, "artifacts"),
-                "-nologo",
-            ],
-            env,
-            TimeSpan.FromMinutes(15));
-        stopwatch.Stop();
-        Assert.AreEqual(0, build.ExitCode, "AOT build failed:\n" + build.Stdout + build.Stderr);
-        TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture, $"AOT build took {stopwatch.Elapsed.TotalSeconds:F1} s"));
-
-        var path = Path.Combine(outDir, ArvProcess.ExecutableName);
-        Assert.IsTrue(File.Exists(path), "AOT binary missing: " + path);
-        Assert.IsFalse(File.Exists(Path.Combine(outDir, "arv.dll")), "expected a native single-file binary");
-        return binary = path;
-    }
+    /// <summary>The AOT binary (<see cref="AotBinary"/>); Inconclusive without <c>ARV_PERF_TEST=1</c>.</summary>
+    private string Binary() => AotBinary.Get(TestContext);
 
     private static Dictionary<string, string?> ChildEnv(TempGitRepo repo) =>
         new(StringComparer.Ordinal)

@@ -1,0 +1,110 @@
+name: release
+
+# Push a tag like v0.1.0-beta.1 to publish a GitHub release with native binaries.
+# Tags with a hyphen (v0.1.0-beta.1) become pre-releases.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  create:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft $prerelease \
+            --title "arv $TAG" --generate-notes --verify-tag
+
+  build:
+    needs: create
+    name: ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: macos-26
+            rid: osx-arm64
+            exe: arv
+          - os: windows-2025
+            rid: win-x64
+            exe: arv.exe
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Publish (Native AOT)
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: dotnet publish src/Arv.Cli -c Release -r ${{ matrix.rid }} -o out "-p:Version=${TAG#v}"
+
+      - name: Smoke test --version
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          output="$(./out/${{ matrix.exe }} --version)"
+          echo "$output"
+          echo "$output" | grep -q "^arv ${TAG#v}"
+
+      - name: Package
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          name="arv-${TAG#v}-${{ matrix.rid }}"
+          mkdir -p "pkg/$name"
+          cp "out/${{ matrix.exe }}" LICENSE README.md "pkg/$name/"
+          cd pkg
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            7z a -tzip "$name.zip" "$name" > /dev/null
+            echo "ASSET=pkg/$name.zip" >> "$GITHUB_ENV"
+          else
+            tar -czf "$name.tar.gz" "$name"
+            echo "ASSET=pkg/$name.tar.gz" >> "$GITHUB_ENV"
+          fi
+
+      - name: Upload to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" "$ASSET" --repo "$GITHUB_REPOSITORY"
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Add checksums and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir assets
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir assets
+          (cd assets && sha256sum * > SHA256SUMS)
+          gh release upload "$TAG" assets/SHA256SUMS --repo "$GITHUB_REPOSITORY"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
