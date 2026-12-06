@@ -55,10 +55,10 @@ description: "Task list for 010 mcp"
 
 ## Phase 5: US5 і Polish (етап рев'ю 6)
 
-- [ ] T018 Перевірка SC-006: тест `show` через MCP ≤ 1 с у репозиторії з 50 рев'ю (у `McpToolsTests` або окремо в `PerformanceTests`)
-- [ ] T019 Живий прогін з Claude Code за quickstart: тимчасовий репозиторій, `--mcp-config` на тимчасовий файл (конфігурація користувача не змінюється), PATH з новим бінарником для хуків; записати фактичні результати в `quickstart.md`
-- [ ] T020 [P] Оновити `specs/001-foundation/contracts/extension-points.md`: розділ про 010 (`Mcp/`, `ReviewsCommand`, `WaitCommand(CancellationToken)`); `AGENTS.md` і хуки не змінюються
-- [ ] T021 Фінальна перевірка: `dotnet test -p:ArvSkipWeb=true`, `ARV_PUBLISH_TEST=1 dotnet test` (0 IL-попереджень), перевірка FR-021 (у `src/Arv.Cli/Mcp/` немає `System.Net`, сокетів і портів), фактичні цифри в `quickstart.md`
+- [x] T018 Перевірка SC-006: тест `show` через MCP ≤ 1 с у репозиторії з 50 рев'ю (у `McpToolsTests` або окремо в `PerformanceTests`)
+- [ ] T019 (частково: MCP-підключення в Claude Code підтверджено; повний живий цикл пропущено за рішенням власника 2026-12-06, автентифікація CLI протермінована; SC-001 — через apphost-тест) Живий прогін з Claude Code за quickstart: тимчасовий репозиторій, `--mcp-config` на тимчасовий файл (конфігурація користувача не змінюється), PATH з новим бінарником для хуків; записати фактичні результати в `quickstart.md`
+- [x] T020 [P] Оновити `specs/001-foundation/contracts/extension-points.md`: розділ про 010 (`Mcp/`, `ReviewsCommand`, `WaitCommand(CancellationToken)`); `AGENTS.md` і хуки не змінюються
+- [x] T021 Фінальна перевірка: `dotnet test -p:ArvSkipWeb=true`, `ARV_PUBLISH_TEST=1 dotnet test` (0 IL-попереджень), перевірка FR-021 (у `src/Arv.Cli/Mcp/` немає `System.Net`, сокетів і портів), фактичні цифри в `quickstart.md`
 
 ## Dependencies
 
