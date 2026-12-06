@@ -9,6 +9,32 @@
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
 
+  <!--
+    .NET tool packaging (RID-specific Native AOT tools, .NET SDK 10+). 'dotnet pack' makes the pointer
+    package 'arv'; 'dotnet pack -r <rid>' on a matching OS makes 'arv.<rid>' with the native binary.
+    The release workflow builds and publishes them to GitHub Packages.
+  -->
+  <PropertyGroup>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>arv</ToolCommandName>
+    <ToolPackageRuntimeIdentifiers>osx-arm64;win-x64</ToolPackageRuntimeIdentifiers>
+    <!-- Restore for the tool RIDs too, so the pointer pack finds them (NETSDK1047 otherwise). -->
+    <RuntimeIdentifiers>osx-arm64;win-x64</RuntimeIdentifiers>
+    <PackageId>arv</PackageId>
+    <Authors>Andrii Petrovskyi</Authors>
+    <Description>Local review gate between a coding agent and a human: a pull request before the commit.</Description>
+    <PackageTags>code-review;ai-agents;git;cli;claude-code;copilot</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/angpysha/arv</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/angpysha/arv</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
   <!-- Keep managed .pdb files of referenced projects (Arv.Core) out of the publish folder only;
        ordinary builds keep them so debug-mode stack traces have line numbers. -->
   <Target Name="ArvDropReferencePdbsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">

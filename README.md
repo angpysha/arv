@@ -39,6 +39,22 @@ Beta builds for macOS (arm64) and Windows (x64) are attached to
 on macOS, clear the quarantine flag with `xattr -d com.apple.quarantine arv`; on Windows,
 SmartScreen may ask for confirmation.
 
+### As a .NET tool
+
+The same native builds are published as the `arv` .NET tool in this repository's GitHub Packages.
+It needs the .NET SDK 10 or later (only to install; the tool itself is a native binary), and
+GitHub Packages requires a [personal access token](https://github.com/settings/tokens) with the
+`read:packages` scope even for public packages:
+
+```bash
+dotnet nuget add source https://nuget.pkg.github.com/angpysha/index.json --name arv \
+  --username <your-github-user> --password <token> --store-password-in-clear-text
+dotnet tool install --global arv --prerelease
+```
+
+The tool lands in `~/.dotnet/tools` (`%USERPROFILE%\.dotnet\tools` on Windows), which must be on the
+`PATH` the agent's shell sees. Update with `dotnet tool update --global arv --prerelease`.
+
 ## Build from source
 
 Requirements:

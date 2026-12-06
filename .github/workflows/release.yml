@@ -1,6 +1,7 @@
 name: release
 
-# Push a tag like v0.1.0-beta.1 to publish a GitHub release with native binaries.
+# Push a tag like v0.1.0-beta.1 to publish a GitHub release with native binaries and the
+# 'arv' .NET tool (pointer package + native AOT packages per RID) in GitHub Packages.
 # Tags with a hyphen (v0.1.0-beta.1) become pre-releases.
 
 on:
@@ -9,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -94,10 +96,54 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: gh release upload "$TAG" "$ASSET" --repo "$GITHUB_REPOSITORY"
 
+      # Native AOT tool packages must be packed on a matching OS. On macOS a plain 'dotnet pack'
+      # makes the pointer package 'arv' plus 'arv.osx-arm64'; Windows packs 'arv.win-x64'.
+      - name: Pack .NET tool
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            dotnet pack src/Arv.Cli -c Release -r ${{ matrix.rid }} "-p:Version=${TAG#v}" -o nupkg
+          else
+            dotnet pack src/Arv.Cli -c Release "-p:Version=${TAG#v}" -o nupkg
+          fi
+          ls nupkg
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nupkg-${{ matrix.rid }}
+          path: nupkg/*.nupkg
+          if-no-files-found: error
+
   publish:
     needs: build
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: nupkg-*
+          path: nupkg
+          merge-multiple: true
+
+      # RID packages first: the pointer package must only appear once its RID packages exist.
+      - name: Publish .NET tool to GitHub Packages
+        env:
+          TAG: ${{ github.ref_name }}
+          NUGET_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#v}"
+          source="https://nuget.pkg.github.com/${GITHUB_REPOSITORY_OWNER}/index.json"
+          for package in "arv.osx-arm64.$version" "arv.win-x64.$version" "arv.$version"; do
+            dotnet nuget push "nupkg/$package.nupkg" --source "$source" --api-key "$NUGET_TOKEN" --skip-duplicate
+          done
+
       - name: Add checksums and publish
         env:
           GH_TOKEN: ${{ github.token }}
