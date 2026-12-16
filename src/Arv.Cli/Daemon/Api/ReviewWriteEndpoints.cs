@@ -19,5 +19,7 @@ internal static class ReviewWriteEndpoints
         AddCommentEndpoint.Map(router, options);
         PatchThreadEndpoint.Map(router, options);
         SetVerdictEndpoint.Map(router, options);
+        ApproveLessonEndpoint.Map(router, options);
+        RejectLessonEndpoint.Map(router, options);
     }
 }

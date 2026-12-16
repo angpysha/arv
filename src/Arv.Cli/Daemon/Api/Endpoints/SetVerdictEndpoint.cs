@@ -21,7 +21,7 @@ internal static class SetVerdictEndpoint
         var service = options.CreateService();
         service.SetVerdict(reviewId, round, verdict, req.Note);
 
-        await ApiErrors.WriteJsonAsync(ctx, StatusCodes.Status200OK, ApiMapper.ToDto(service.Get(reviewId)), ApiJsonContext.Default.ReviewStateDto)
+        await ApiErrors.WriteJsonAsync(ctx, StatusCodes.Status200OK, ApiMapper.ToDto(service.Get(reviewId), options.CreateLessons().Current(reviewId)), ApiJsonContext.Default.ReviewStateDto)
             .ConfigureAwait(false);
     }
 }

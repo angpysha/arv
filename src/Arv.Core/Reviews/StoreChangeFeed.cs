@@ -1,16 +1,18 @@
+using Arv.Core.Lessons;
 using Arv.Core.Storage;
 using Microsoft.Data.Sqlite;
 
 namespace Arv.Core.Reviews;
 
 /// <summary>Kinds of store changes, in the order a single <see cref="StoreChangeFeed.Poll"/> reports them (contracts/events.md).</summary>
-public enum StoreChangeKind { ReviewStatus, RoundCreated, VerdictChanged, ThreadUpdated, CommentCreated }
+public enum StoreChangeKind { ReviewStatus, RoundCreated, VerdictChanged, ThreadUpdated, CommentCreated, LessonUpdated }
 
 /// <summary>
 /// One detected change. Fields that do not apply to <see cref="Kind"/> are null:
 /// <see cref="Round"/> for RoundCreated / VerdictChanged; <see cref="Thread"/> for ThreadUpdated / CommentCreated;
 /// <see cref="Comment"/> for CommentCreated; <see cref="ReviewStatus"/> for ReviewStatus;
-/// <see cref="Verdict"/> for VerdictChanged; <see cref="ThreadStatus"/> and <see cref="IsLesson"/> for ThreadUpdated.
+/// <see cref="Verdict"/> for VerdictChanged; <see cref="ThreadStatus"/> and <see cref="IsLesson"/> for ThreadUpdated;
+/// <see cref="Thread"/> and <see cref="LessonStatus"/> for LessonUpdated (007, research R-FEED-1).
 /// </summary>
 public sealed record StoreChange(
     StoreChangeKind Kind,
@@ -21,7 +23,8 @@ public sealed record StoreChange(
     ReviewStatus? ReviewStatus,
     Verdict? Verdict,
     ThreadStatus? ThreadStatus,
-    bool? IsLesson);
+    bool? IsLesson,
+    LessonProposalStatus? LessonStatus = null);
 
 /// <summary>
 /// Detects store changes for the event stream (contracts/core-api-additions.md §2, research R-SQL-DV-1).
@@ -59,7 +62,7 @@ public sealed class StoreChangeFeed : IDisposable
     /// <summary>
     /// Returns an empty list without other queries when <c>PRAGMA data_version</c> is unchanged since the
     /// last call. Otherwise captures watermarks in one read transaction and returns the difference ordered
-    /// ReviewStatus, RoundCreated, VerdictChanged, ThreadUpdated, CommentCreated (within a kind by id).
+    /// ReviewStatus, RoundCreated, VerdictChanged, ThreadUpdated, CommentCreated, LessonUpdated (within a kind by id).
     /// </summary>
     public IReadOnlyList<StoreChange> Poll()
     {
@@ -150,6 +153,25 @@ public sealed class StoreChangeFeed : IDisposable
                 null));
         }
 
+        // A new lesson proposal or a change of its status (one per proposal, by id).
+        foreach (var (id, lesson) in current.Lessons.OrderBy(p => p.Key))
+        {
+            if (!previous.Lessons.TryGetValue(id, out var old) || old.Status != lesson.Status)
+            {
+                changes.Add(new StoreChange(
+                    StoreChangeKind.LessonUpdated,
+                    new ReviewId(lesson.ReviewId),
+                    null,
+                    new ThreadId(lesson.ThreadId),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    lesson.Status));
+            }
+        }
+
         return changes;
     }
 
@@ -217,8 +239,21 @@ public sealed class StoreChangeFeed : IDisposable
                 }
             }
 
+            var lessons = new Dictionary<long, LessonMark>();
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText =
+                    "SELECT p.id, p.thread_id, t.review_id, p.status FROM lesson_proposal p JOIN thread t ON t.id = p.thread_id";
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
+                {
+                    lessons[reader.GetInt64(0)] = new LessonMark(
+                        reader.GetInt64(1), reader.GetInt64(2), LessonEnums.ParseStatus(reader.GetString(3)));
+                }
+            }
+
             Execute("COMMIT");
-            return new Watermarks(maxRoundId, maxCommentId, reviews, rounds, threads, newComments);
+            return new Watermarks(maxRoundId, maxCommentId, reviews, rounds, threads, newComments, lessons);
         }
         catch
         {
@@ -248,11 +283,14 @@ public sealed class StoreChangeFeed : IDisposable
 
     private readonly record struct CommentMark(long Id, long ThreadId, long ReviewId);
 
+    private readonly record struct LessonMark(long ThreadId, long ReviewId, LessonProposalStatus Status);
+
     private sealed record Watermarks(
         long MaxRoundId,
         long MaxCommentId,
         Dictionary<long, ReviewStatus> Reviews,
         Dictionary<long, RoundMark> Rounds,
         Dictionary<long, ThreadMark> Threads,
-        List<CommentMark> NewComments);
+        List<CommentMark> NewComments,
+        Dictionary<long, LessonMark> Lessons);
 }

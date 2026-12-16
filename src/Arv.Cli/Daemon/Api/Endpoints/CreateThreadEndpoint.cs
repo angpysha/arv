@@ -22,7 +22,7 @@ internal static class CreateThreadEndpoint
             new NewThread(reviewId, req.Round, req.File, side, req.LineStart, req.LineEnd, type, req.Body, Author.Human));
 
         ctx.Response.Headers.Location = "/api/threads/" + view.Thread.Id.Format();
-        await ApiErrors.WriteJsonAsync(ctx, StatusCodes.Status201Created, ApiMapper.ToDto(view), ApiJsonContext.Default.ThreadDto)
+        await ApiErrors.WriteJsonAsync(ctx, StatusCodes.Status201Created, ApiMapper.ToThreadDto(view, options), ApiJsonContext.Default.ThreadDto)
             .ConfigureAwait(false);
     }
 }
