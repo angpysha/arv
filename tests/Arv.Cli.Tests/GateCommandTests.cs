@@ -638,7 +638,7 @@ public sealed class GateCommandTests
 
         Assert.AreEqual(2, result.Code, result.Err);
         Assert.AreEqual(
-            "arv gate: refs/heads/feature: HEAD does not match the approved state of review r_1 round 1. Next: " + GateReasons.NextCommitApproved + "\n",
+            "arv gate: refs/heads/feature: HEAD contains changes that are not in the approved state of review r_1 round 1. Next: " + GateReasons.NextCommitApproved + "\n",
             result.Err);
     }
 
@@ -713,7 +713,7 @@ public sealed class GateCommandTests
 
         var closed = PrePush(repo, worktree, changedLine, hookEnv);
         Assert.AreEqual(2, closed.Code, closed.Err);
-        StringAssert.StartsWith(closed.Err, "arv gate: refs/heads/wt-branch: HEAD does not match the approved state of review r_1 round 1.", StringComparison.Ordinal);
+        StringAssert.StartsWith(closed.Err, "arv gate: refs/heads/wt-branch: HEAD contains changes that are not in the approved state of review r_1 round 1.", StringComparison.Ordinal);
 
         // The main work tree's branch has no review: the worktree's store was used, not the main one.
         Assert.IsFalse(Directory.Exists(repo.Temp.PathOf(".arv")));

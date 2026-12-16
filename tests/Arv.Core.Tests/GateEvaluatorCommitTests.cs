@@ -331,12 +331,73 @@ public sealed class GateEvaluatorCommitTests
     }
 
     [TestMethod]
-    public void Commit_WithoutAddAndUntrackedApprovedFile_IsCommitMismatch()
+    public void Commit_NothingStaged_IsOpen()
     {
+        // An empty subset of the approval brings nothing unapproved; git itself refuses the empty commit.
         using var repo = new GateRepo();
         GateTestKit.SubmitAndApprove(repo);
 
-        var decision = GateEvaluator.Evaluate(repo.Repo, repo.Git, GateTestKit.Commit(repo));
+        GateTestKit.AssertOpen(GateEvaluator.Evaluate(repo.Repo, repo.Git, GateTestKit.Commit(repo)), repo);
+    }
+
+    [TestMethod]
+    public void Commit_SubsetOfApprovedFiles_IsOpen() // partial approval
+    {
+        using var repo = new GateRepo();
+        repo.Temp.WriteFile("a.txt", "a\n");
+        repo.Temp.WriteFile("b.txt", "b\n");
+        repo.Submit();
+        repo.Approve();
+        var adds = new[] { new AddReplay(repo.Repo.Root, ["a.txt"]) };
+
+        GateTestKit.AssertOpen(GateEvaluator.Evaluate(repo.Repo, repo.Git, GateTestKit.Commit(repo, adds: adds)), repo);
+    }
+
+    [TestMethod]
+    public void Commit_RestAfterPartialCommit_IsOpen() // partial approval, second commit
+    {
+        using var repo = new GateRepo();
+        repo.Temp.WriteFile("a.txt", "a\n");
+        repo.Temp.WriteFile("b.txt", "b\n");
+        repo.Submit();
+        repo.Approve();
+        repo.Temp.RunGit("add", "a.txt");
+        repo.Temp.RunGit("commit", "--quiet", "-m", "part one");
+
+        var adds = new[] { GateTestKit.AddReplayAll(repo) };
+        GateTestKit.AssertOpen(GateEvaluator.Evaluate(repo.Repo, repo.Git, GateTestKit.Commit(repo, adds: adds)), repo);
+    }
+
+    [TestMethod]
+    public void Commit_LeavesApprovedDeletionOut_IsOpen() // partial approval keeps a file the round deletes
+    {
+        using var repo = new GateRepo();
+        repo.Temp.WriteFile("old.txt", "old\n");
+        repo.Temp.Commit("old");
+        File.Delete(repo.Temp.PathOf("old.txt"));
+        repo.Temp.WriteFile("a.txt", "a\n");
+        repo.Submit();
+        repo.Approve();
+        var adds = new[] { new AddReplay(repo.Repo.Root, ["a.txt"]) };
+
+        GateTestKit.AssertOpen(GateEvaluator.Evaluate(repo.Repo, repo.Git, GateTestKit.Commit(repo, adds: adds)), repo);
+    }
+
+    [TestMethod]
+    public void Commit_SubsetWithUnapprovedStagedContent_IsCommitMismatch()
+    {
+        using var repo = new GateRepo();
+        repo.Temp.WriteFile("a.txt", "a\n");
+        repo.Temp.WriteFile("b.txt", "b\n");
+        repo.Submit();
+        repo.Approve();
+        // b.txt staged with content the human never saw, then restored in the work tree.
+        repo.Temp.WriteFile("b.txt", "EVIL\n");
+        repo.Temp.RunGit("add", "b.txt");
+        repo.Temp.WriteFile("b.txt", "b\n");
+        var adds = new[] { new AddReplay(repo.Repo.Root, ["a.txt"]) };
+
+        var decision = GateEvaluator.Evaluate(repo.Repo, repo.Git, GateTestKit.Commit(repo, adds: adds));
 
         GateTestKit.AssertSame(GateReasons.CommitMismatch(repo.Last!.Review, 1), decision);
     }
@@ -386,18 +447,13 @@ public sealed class GateEvaluatorCommitTests
     }
 
     [TestMethod]
-    public void Commit_AllWithApprovedUntrackedFile_IsClosed()
+    public void Commit_AllWithApprovedUntrackedFile_IsOpen()
     {
+        // commit -a leaves the untracked approved a.txt out: a subset of the approval (here empty).
         using var repo = new GateRepo();
-        GateTestKit.SubmitAndApprove(repo); // a.txt is new and untracked
+        GateTestKit.SubmitAndApprove(repo);
 
-        var decision = GateEvaluator.Evaluate(repo.Repo, repo.Git, GateTestKit.Commit(repo, all: true));
-
-        Assert.IsFalse(decision.IsOpen);
-        var id = repo.Last!.Review;
-        Assert.IsTrue(
-            decision == GateReasons.CommitMismatch(id, 1) || decision == GateReasons.FilesChanged(id, 1),
-            decision.Reason);
+        GateTestKit.AssertOpen(GateEvaluator.Evaluate(repo.Repo, repo.Git, GateTestKit.Commit(repo, all: true)), repo);
     }
 
     [TestMethod]

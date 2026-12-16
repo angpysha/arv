@@ -151,7 +151,7 @@ export function FileDiff({ review, file, placed, view, shownRound, commentable, 
     <section
       id={fileAnchorId(file.path)}
       aria-label={file.path}
-      className="scroll-mt-14 rounded-xl border border-zinc-200 bg-white shadow-sm [content-visibility:auto] dark:border-zinc-800 dark:bg-zinc-900"
+      className="scroll-mt-[calc(var(--sticky-top,3rem)+0.5rem)] rounded-xl border border-zinc-200 bg-white shadow-sm [content-visibility:auto] dark:border-zinc-800 dark:bg-zinc-900"
       style={{ containIntrinsicSize: `auto ${estimated}px` }}
     >
       <FileHeader
@@ -239,7 +239,7 @@ function FileHeader({
   const mode = modeChange(file)
   return (
     <header
-      className={`sticky top-12 z-10 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 bg-white/95 px-3 py-2 backdrop-blur dark:bg-zinc-900/95 ${
+      className={`sticky top-[var(--sticky-top,3rem)] z-10 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 bg-white/95 px-3 py-2 backdrop-blur dark:bg-zinc-900/95 ${
         collapsed ? 'rounded-xl' : 'rounded-t-xl border-b border-zinc-200 dark:border-zinc-800'
       }`}
     >

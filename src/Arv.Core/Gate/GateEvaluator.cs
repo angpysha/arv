@@ -171,15 +171,17 @@ public static class GateEvaluator
         }
 
         // Both must hold (FR-011). The work-tree check goes first: when files changed after approval,
-        // "submit again" is the actionable reason, not "stage everything".
+        // "submit again" is the actionable reason, not "unstage the unapproved files".
         var approved = state!;
         if (!string.Equals(Snapshotter.ComputeTree(repo, git), approved.Tree, StringComparison.Ordinal))
         {
             return GateReasons.FilesChanged(approved.Review, approved.Round);
         }
 
+        // Partial approval: the commit may carry a subset of the approved files, never anything else.
         var predicted = TreeNormalizer.PredictCommitTree(repo, git, commit.PrecedingAdds, commit.All);
-        if (!string.Equals(predicted, approved.Tree, StringComparison.Ordinal))
+        var head = TreeNormalizer.WithoutArv(repo, git, HeadRef);
+        if (!TreeNormalizer.HasOnlyApprovedChanges(repo, git, predicted, head, approved.Tree))
         {
             return GateReasons.CommitMismatch(approved.Review, approved.Round);
         }
@@ -311,9 +313,24 @@ public static class GateEvaluator
             return notApproved;
         }
 
-        if (!string.Equals(TreeNormalizer.WithoutArv(repo, git, HeadRef), approved!.Tree, StringComparison.Ordinal))
+        return CheckTree(repo, git, HeadRef, approved!);
+    }
+
+    /// <summary>
+    /// <paramref name="treeish"/> (without <c>.arv/</c>) against an approved state for push and pull
+    /// requests: everything it changes against the round's base must be approved, so a branch that holds
+    /// only part of the approved files passes (partial approval, owner decision 2026-12-14).
+    /// </summary>
+    internal static GateDecision CheckTree(RepoInfo repo, Git git, string treeish, ApprovedState approved)
+    {
+        var tree = TreeNormalizer.WithoutArv(repo, git, treeish);
+        if (!string.Equals(tree, approved.Tree, StringComparison.Ordinal))
         {
-            return GateReasons.HeadMismatch(approved.Review, approved.Round);
+            var from = TreeNormalizer.WithoutArv(repo, git, approved.BaseSha);
+            if (!TreeNormalizer.HasOnlyApprovedChanges(repo, git, tree, from, approved.Tree))
+            {
+                return GateReasons.HeadMismatch(approved.Review, approved.Round);
+            }
         }
 
         return GateDecision.Open(approved.Review.Format(), approved.Round);

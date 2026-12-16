@@ -65,6 +65,23 @@ public sealed class PrePushEvaluatorTests
     }
 
     [TestMethod]
+    public void PartialCommitOfApproval_IsOpen() // partial approval
+    {
+        using var repo = new GateRepo();
+        GateTestKit.AddBareOrigin(repo);
+        repo.Temp.WriteFile("a.txt", "a\n");
+        repo.Temp.WriteFile("b.txt", "b\n");
+        repo.Submit();
+        repo.Approve();
+        repo.Temp.RunGit("add", "a.txt");
+        repo.Temp.RunGit("commit", "--quiet", "-m", "part one");
+
+        var results = Run(repo, Line("refs/heads/feature", Head(repo), "refs/heads/feature"));
+
+        GateTestKit.AssertOpen(results[0].Decision, repo);
+    }
+
+    [TestMethod]
     public void HeadLocalRef_UsesCurrentBranch()
     {
         using var repo = ApprovedWithOrigin();

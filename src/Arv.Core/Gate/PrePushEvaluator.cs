@@ -3,7 +3,8 @@ namespace Arv.Core.Gate;
 /// <summary>
 /// <c>arv gate --pre-push</c> (FR-032, R-PUSH-1): one decision per ref git is about to push. A ref
 /// that adds no commits beyond <c>refs/remotes/&lt;remote&gt;/*</c> passes; otherwise the tree of its
-/// local sha (without <c>.arv/</c>) must equal the approved tree of its branch's review.
+/// local sha (without <c>.arv/</c>) may change against the round's base only what its branch's review
+/// approved (partial approval).
 /// </summary>
 public static class PrePushEvaluator
 {
@@ -111,13 +112,7 @@ public static class PrePushEvaluator
             return notApproved;
         }
 
-        var approved = state!;
-        if (!string.Equals(TreeNormalizer.WithoutArv(repo, git, sha), approved.Tree, StringComparison.Ordinal))
-        {
-            return GateReasons.HeadMismatch(approved.Review, approved.Round);
-        }
-
-        return GateDecision.Open(approved.Review.Format(), approved.Round);
+        return GateEvaluator.CheckTree(repo, git, sha, state!);
     }
 
     /// <summary>The first (ordinal) local branch whose tip is <paramref name="sha"/>; <c>null</c> if none.</summary>
