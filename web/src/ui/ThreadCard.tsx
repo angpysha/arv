@@ -5,10 +5,11 @@ import { useDraft } from '../state/drafts'
 import { LessonBadge, RoundBadge, ThreadStatusBadge, ThreadTypeBadge, threadTypeMeta } from './badges'
 import { IconBot, IconCheck, IconChevron, IconReply, IconRotate, IconStar } from './icons'
 import { Button, InlineError, Spinner, focusRing } from './kit'
+import { LessonPanel, type LessonActions } from './LessonPanel'
 import { ReplyForm } from './ReplyForm'
 
 /** Write operations on a thread; each rejects with ApiError (message shown, input kept). */
-export interface ThreadActions {
+export interface ThreadActions extends LessonActions {
   reply(thread: string, body: string): Promise<void>
   setStatus(thread: string, status: ThreadStatus): Promise<void>
   setLesson(thread: string, isLesson: boolean): Promise<void>
@@ -143,6 +144,8 @@ export function ThreadCard({ thread, shownRound, readOnly, actions, onHighlight 
           <CommentItem key={c.id} comment={c} />
         ))}
       </ol>
+
+      <LessonPanel thread={thread} actions={actions} />
 
       {error && (
         <div className="px-3 pb-2">

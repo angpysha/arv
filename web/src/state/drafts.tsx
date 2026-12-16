@@ -33,11 +33,19 @@ export function useDraftPeek(): (key: string) => string {
   return ctx.get
 }
 
-/** `useState` backed by the drafts store: the value survives remounts of the form. */
-export function useDraft(key: string): [string, (value: string) => void, () => void] {
+/**
+ * `useState` backed by the drafts store: the value survives remounts of the form. Without a stored draft the
+ * form starts from `initial` (e.g. the proposal being edited).
+ */
+export function useDraft(key: string, initial = ''): [string, (value: string) => void, () => void] {
   const ctx = useContext(DraftsContext)
   if (!ctx) throw new Error('useDraft outside DraftsProvider')
-  const [value, setValue] = useState(() => ctx.get(key))
+  const [value, setValue] = useState(() => {
+    const stored = ctx.get(key)
+    if (stored !== '' || initial === '') return stored
+    ctx.set(key, initial)
+    return initial
+  })
   const update = useCallback(
     (v: string) => {
       ctx.set(key, v)

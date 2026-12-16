@@ -88,3 +88,9 @@ export const IconRotate = (p: IconProps) => (
 export const IconFileBinary = (p: IconProps) => (
   <svg {...base(p)}><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Z" /><path d="M14 3v5h5" /><rect x="8" y="12" width="3" height="5" rx="1" /><path d="M14 12h1.5v5M14 17h3" /></svg>
 )
+export const IconPencil = (p: IconProps) => (
+  <svg {...base(p)}><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg>
+)
+export const IconBook = (p: IconProps) => (
+  <svg {...base(p)}><path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H20v-5" /></svg>
+)

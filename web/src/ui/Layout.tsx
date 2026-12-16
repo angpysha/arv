@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from '../state/router'
 import { useConnectionState } from '../state/events'
-import { IconLogo, IconWifiOff } from './icons'
+import { IconLogo, IconStar, IconWifiOff } from './icons'
 import { focusRing } from './kit'
 
 export interface Crumb {
@@ -35,7 +35,14 @@ export function Layout({ crumbs = [], children }: { crumbs?: Crumb[]; children: 
               </span>
             ))}
           </nav>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-4">
+            <Link
+              to={{ kind: 'lessons' }}
+              className={`flex items-center gap-1 rounded text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 ${focusRing}`}
+            >
+              <IconStar size={14} className="text-amber-500" />
+              Lessons
+            </Link>
             <LiveIndicator />
           </div>
         </div>

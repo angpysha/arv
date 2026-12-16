@@ -64,9 +64,10 @@
 
 ### `GET /api/lessons`
 
-200: `{"lessons": [Lesson, ...], "skipped": ["<path>", ...]}` — порядок як у `arv lesson list`
-(`count` спадно, `id` ординально); `skipped` — пропущені файли (відносно кореня, `/`). Теки немає —
-обидва масиви порожні.
+200: `{"lessons": [Lesson, ...], "skipped": ["<path>", ...], "store_key": "<key>"}` — порядок як у
+`arv lesson list` (`count` спадно, `id` ординально); `skipped` — пропущені файли (відносно кореня, `/`);
+`store_key` — ключ бази цього worktree: походження з тим самим ключем — рев'ю, які UI може відкрити
+(`/reviews/{review}`). Теки немає — обидва масиви порожні.
 
 ### `POST /api/threads/{t}/lesson/approve`
 

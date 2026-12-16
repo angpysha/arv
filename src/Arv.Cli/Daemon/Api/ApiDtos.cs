@@ -80,11 +80,17 @@ internal sealed record LessonDto(
     string File,
     IReadOnlyList<LessonOccurrenceDto> Occurrences);
 
-/// <summary><c>GET /api/lessons</c>.</summary>
-internal sealed record LessonListDto(IReadOnlyList<LessonDto> Lessons, IReadOnlyList<string> Skipped);
+/// <summary>
+/// <c>GET /api/lessons</c>. <c>StoreKey</c> is this work tree's key, so a client can tell which occurrences are
+/// reviews it can open.
+/// </summary>
+internal sealed record LessonListDto(IReadOnlyList<LessonDto> Lessons, IReadOnlyList<string> Skipped, string StoreKey);
 
 /// <summary><c>POST /api/threads/{t}/lesson/approve</c>: <c>{}</c>, or the human's edit with both keys.</summary>
 internal sealed record ApproveLessonRequest(string? Title = null, string? Body = null);
+
+/// <summary><c>POST /api/threads/{t}/lesson</c>: title and body together, or repeats alone.</summary>
+internal sealed record AuthorLessonRequest(string? Title = null, string? Body = null, string? Repeats = null);
 
 /// <summary><c>POST /api/threads/{t}/lesson/reject</c>.</summary>
 internal sealed record RejectLessonRequest(string Note);
@@ -224,7 +230,7 @@ internal static class ApiMapper
         return ToDto(view, options.CreateLessons().Current(view.Thread.ReviewId).GetValueOrDefault(view.Thread.Id));
     }
 
-    public static LessonListDto ToDto(LessonCatalog catalog)
+    public static LessonListDto ToDto(LessonCatalog catalog, string storeKey)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         var lessons = catalog.Lessons
@@ -241,7 +247,7 @@ internal static class ApiMapper
                         o.Date, o.StoreKey, o.Review.Format(), o.Thread.Format(), o.Branch, o.File, o.LineStart, o.LineEnd))
                     .ToArray()))
             .ToArray();
-        return new LessonListDto(lessons, catalog.Skipped.ToArray());
+        return new LessonListDto(lessons, catalog.Skipped.ToArray(), storeKey);
     }
 
     /// <summary>For <c>new</c>, the approved title and text once approved, else the proposed ones.</summary>

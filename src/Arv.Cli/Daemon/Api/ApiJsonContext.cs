@@ -26,6 +26,7 @@ namespace Arv.Cli.Daemon.Api;
 [JsonSerializable(typeof(VerdictRequest))]
 [JsonSerializable(typeof(ApproveLessonRequest))]
 [JsonSerializable(typeof(RejectLessonRequest))]
+[JsonSerializable(typeof(AuthorLessonRequest))]
 [JsonSerializable(typeof(DaemonInfoDto))]
 [JsonSerializable(typeof(StartRecordDto))]
 [JsonSerializable(typeof(RoundCreatedEvent))]

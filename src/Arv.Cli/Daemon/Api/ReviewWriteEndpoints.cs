@@ -21,5 +21,6 @@ internal static class ReviewWriteEndpoints
         SetVerdictEndpoint.Map(router, options);
         ApproveLessonEndpoint.Map(router, options);
         RejectLessonEndpoint.Map(router, options);
+        AuthorLessonEndpoint.Map(router, options);
     }
 }

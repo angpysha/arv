@@ -46,16 +46,22 @@ export function useRouter(): RouterValue {
   return ctx
 }
 
-type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & { to: Route }
+type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & {
+  to: Route
+  /** Fragment of the target screen (e.g. a lesson id on `/lessons`); the screen scrolls to it. */
+  hash?: string
+}
 
 /** A real `<a href>` (open in new tab works) that navigates in-app on a plain left click. */
-export function Link({ to, onClick, ...rest }: LinkProps) {
+export function Link({ to, hash, onClick, ...rest }: LinkProps) {
   const { navigate } = useRouter()
+  const href = formatRoute(to) + (hash ? `#${encodeURIComponent(hash)}` : '')
   const handle = (e: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(e)
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     e.preventDefault()
     navigate(to)
+    if (hash) window.history.replaceState(null, '', href)
   }
-  return <a href={formatRoute(to)} onClick={handle} {...rest} />
+  return <a href={href} onClick={handle} {...rest} />
 }

@@ -3,7 +3,7 @@ import type { Thread, ThreadStatus, ThreadType } from '../api/types'
 import { compareThreadIds, filterThreads, hasOpenBlocking, openBlockingCount, threadCounts } from './threads'
 
 function thread(id: string, type: ThreadType, status: ThreadStatus, is_lesson = false): Thread {
-  return { id, review: 'r_1', round: 1, file: 'src\\Auth\\X.cs', side: 'new', line_start: 1, line_end: 1, type, status, is_lesson, comments: [] }
+  return { id, review: 'r_1', round: 1, file: 'src\\Auth\\X.cs', side: 'new', line_start: 1, line_end: 1, type, status, is_lesson, lesson: null, comments: [] }
 }
 
 const threads = [

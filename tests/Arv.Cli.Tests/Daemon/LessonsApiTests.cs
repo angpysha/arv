@@ -228,9 +228,9 @@ public sealed class LessonsApiTests
         await using var d = await TestDaemon.StartAsync();
         var thread = MarkedThread(d);
 
-        foreach (var (path, body) in new[] { ("approve", "{}"), ("reject", """{"note":"n"}""") })
+        foreach (var (path, body) in new[] { ("/approve", "{}"), ("/reject", """{"note":"n"}"""), ("", """{"title":"T","body":"B"}""") })
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/threads/{thread.Format()}/lesson/{path}")
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/threads/{thread.Format()}/lesson{path}")
             {
                 Content = new StringContent(body, Encoding.UTF8, "application/json"),
             };
@@ -253,7 +253,7 @@ public sealed class LessonsApiTests
         using var r = await d.GetAsync("/api/lessons");
 
         Assert.AreEqual(HttpStatusCode.OK, r.Status, r.Body);
-        Assert.AreEqual("""{"lessons":[],"skipped":[]}""", r.Body);
+        Assert.AreEqual($$"""{"lessons":[],"skipped":[],"store_key":"{{d.Opened.Store.StoreKey}}"}""", r.Body);
     }
 
     [TestMethod]
@@ -315,6 +315,114 @@ public sealed class LessonsApiTests
         Assert.AreEqual("Compare strings ordinally", lesson.GetProperty("title").GetString());
         Assert.AreEqual(JsonValueKind.Null, lesson.GetProperty("decided_at").ValueKind);
         Assert.AreEqual(JsonValueKind.Null, threads[1].GetProperty("lesson").ValueKind);
+    }
+
+    // ---- the human writes the lesson (US5) ----------------------------------------------------
+
+    [TestMethod]
+    public async Task Author_New_OverAgentProposal_ApprovesTheHumansLesson()
+    {
+        await using var d = await TestDaemon.StartAsync();
+        var thread = MarkedThread(d, "Strings", "Agent text");
+
+        using var r = await d.PostJsonAsync(
+            $"/api/threads/{thread.Format()}/lesson", """{"title":"Compare strings ordinally","body":"Human text"}""");
+
+        Assert.AreEqual(HttpStatusCode.OK, r.Status, r.Body);
+        var lesson = r.Root.GetProperty("lesson");
+        AssertKeys(lesson, LessonKeys);
+        Assert.AreEqual("new", lesson.GetProperty("kind").GetString());
+        Assert.AreEqual("approved", lesson.GetProperty("status").GetString());
+        Assert.AreEqual("human", lesson.GetProperty("author").GetString());
+        Assert.AreEqual("Compare strings ordinally", lesson.GetProperty("title").GetString());
+        Assert.AreEqual("Human text", lesson.GetProperty("body").GetString());
+        Assert.AreEqual("compare-strings-ordinally", lesson.GetProperty("lesson").GetString());
+        StringAssert.Contains(File.ReadAllText(LessonFile(d, "compare-strings-ordinally")), "\n\nHuman text\n\n");
+    }
+
+    [TestMethod]
+    public async Task Author_Repeat_RaisesTheCount()
+    {
+        await using var d = await TestDaemon.StartAsync();
+        var first = MarkedThread(d, title: null);
+        using (var r = await d.PostJsonAsync($"/api/threads/{first.Format()}/lesson", """{"title":"Compare strings ordinally","body":"Pass Ordinal."}"""))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, r.Status, r.Body);
+        }
+
+        var repeat = MarkedThread(d, title: null);
+
+        using var repeated = await d.PostJsonAsync(
+            $"/api/threads/{repeat.Format()}/lesson", """{"repeats":"compare-strings-ordinally"}""");
+
+        Assert.AreEqual(HttpStatusCode.OK, repeated.Status, repeated.Body);
+        var lesson = repeated.Root.GetProperty("lesson");
+        Assert.AreEqual("repeat", lesson.GetProperty("kind").GetString());
+        Assert.AreEqual("human", lesson.GetProperty("author").GetString());
+        Assert.AreEqual("compare-strings-ordinally", lesson.GetProperty("repeats").GetString());
+        StringAssert.Contains(File.ReadAllText(LessonFile(d, "compare-strings-ordinally")), "count: 2\n");
+    }
+
+    [TestMethod]
+    [DataRow("{}", DisplayName = "empty")]
+    [DataRow("""{"title":"Only title"}""", DisplayName = "title without body")]
+    [DataRow("""{"title":"T","body":"B","repeats":"x"}""", DisplayName = "new and repeat together")]
+    [DataRow("""{"repeats":"x","body":"B"}""", DisplayName = "repeat with body")]
+    [DataRow("""{"title":"T","body":"B","extra":1}""", DisplayName = "unknown key")]
+    [DataRow("""{"repeats":1}""", DisplayName = "repeats not a string")]
+    public async Task Author_BadBody_IsInvalidRequest_AndKeepsTheAgentProposal(string body)
+    {
+        await using var d = await TestDaemon.StartAsync();
+        var thread = MarkedThread(d);
+
+        using var r = await d.PostJsonAsync($"/api/threads/{thread.Format()}/lesson", body);
+
+        AssertError(r, HttpStatusCode.BadRequest, "invalid_request");
+        using var state = await d.GetAsync("/api/reviews/r_1");
+        var lesson = state.Root.GetProperty("threads")[0].GetProperty("lesson");
+        Assert.AreEqual("pending", lesson.GetProperty("status").GetString());
+        Assert.AreEqual("agent", lesson.GetProperty("author").GetString());
+    }
+
+    [TestMethod]
+    [DataRow("""{"repeats":"no-such-lesson"}""", DisplayName = "missing lesson")]
+    [DataRow("""{"repeats":"Not An Id"}""", DisplayName = "malformed id")]
+    [DataRow("""{"title":"  ","body":"B"}""", DisplayName = "blank title")]
+    public async Task Author_InvalidLesson_IsInvalid(string body)
+    {
+        await using var d = await TestDaemon.StartAsync();
+        var thread = MarkedThread(d, title: null);
+
+        using var r = await d.PostJsonAsync($"/api/threads/{thread.Format()}/lesson", body);
+
+        AssertError(r, HttpStatusCode.BadRequest, "invalid");
+    }
+
+    [TestMethod]
+    public async Task Author_WhenAlreadyApproved_IsInvalid()
+    {
+        await using var d = await TestDaemon.StartAsync();
+        var thread = MarkedThread(d);
+        using (var r = await d.PostJsonAsync($"/api/threads/{thread.Format()}/lesson/approve", "{}"))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, r.Status, r.Body);
+        }
+
+        using var again = await d.PostJsonAsync($"/api/threads/{thread.Format()}/lesson", """{"title":"T","body":"B"}""");
+
+        AssertError(again, HttpStatusCode.BadRequest, "invalid");
+    }
+
+    [TestMethod]
+    public async Task Author_OnClosedReview_IsConflict()
+    {
+        await using var d = await TestDaemon.StartAsync();
+        var thread = MarkedThread(d, title: null);
+        d.Service.Close(new ReviewId(1));
+
+        using var r = await d.PostJsonAsync($"/api/threads/{thread.Format()}/lesson", """{"title":"T","body":"B"}""");
+
+        AssertError(r, HttpStatusCode.Conflict, "conflict");
     }
 
     // ---- lesson.updated ---------------------------------------------------------------------

@@ -78,6 +78,19 @@ public sealed class LessonFeedTests
     }
 
     [TestMethod]
+    public void HumanWritesOverAgentProposal_IsSupersededThenApproved()
+    {
+        lessons.Propose(thread, Author.Agent, "Title", "Body");
+        using var feed = new StoreChangeFeed(store);
+
+        lessons.AuthorAndApprove(thread, "Human title", "Human body");
+
+        CollectionAssert.AreEqual(
+            new[] { Lesson(LessonProposalStatus.Superseded), Lesson(LessonProposalStatus.Approved) },
+            feed.Poll().ToArray());
+    }
+
+    [TestMethod]
     public void Reject_IsALessonUpdate()
     {
         lessons.Propose(thread, Author.Agent, "Title", "Body");

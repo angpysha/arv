@@ -9,6 +9,11 @@ export interface RefetchPlan {
   list: boolean
   state: boolean
   /**
+   * `GET /api/lessons`: on the lessons page after any known event (lesson files give no events, so
+   * every event is a chance to catch up), and on a review after `lesson.updated` (repeat counts).
+   */
+  lessons: boolean
+  /**
    * Always false: a diff is an immutable snapshot of existing rounds, and events only add rounds,
    * comments, verdicts and statuses. A `round.created` never changes a shown round's diff; for the
    * latest-round view (`n: null`) the UI stays pinned to the loaded `diff.to` and shows a notice
@@ -19,7 +24,7 @@ export interface RefetchPlan {
   notice?: { review: string; round: number }
 }
 
-const NOTHING: RefetchPlan = { list: false, state: false, diff: false }
+const NOTHING: RefetchPlan = { list: false, state: false, lessons: false, diff: false }
 
 function isKnownType(type: string): type is ApiEventType {
   return (API_EVENT_TYPES as readonly string[]).includes(type)
@@ -28,6 +33,7 @@ function isKnownType(type: string): type is ApiEventType {
 /**
  * Plan for one event `{type, data}` (data as parsed JSON, untrusted) on the current route.
  * - list: refetch on any known event type;
+ * - lessons: refetch the lessons on any known event type;
  * - review `id`: refetch state on known events whose `data.review === id`; `round.created` adds a
  *   notice when the round is newer than `knownRounds` (all known if omitted);
  * - unknown types, malformed data, not_found route → nothing.
@@ -42,9 +48,10 @@ export function planRefetch(
   if (typeof data !== 'object' || data === null || typeof data.review !== 'string') return NOTHING
 
   if (route.kind === 'list') return { ...NOTHING, list: true }
+  if (route.kind === 'lessons') return { ...NOTHING, lessons: true }
   if (route.kind !== 'review' || data.review !== route.id) return NOTHING
 
-  const plan: RefetchPlan = { ...NOTHING, state: true }
+  const plan: RefetchPlan = { ...NOTHING, state: true, lessons: event.type === 'lesson.updated' }
   if (event.type === 'round.created' && typeof data.round === 'number') {
     const latestKnown = knownRounds && knownRounds.length > 0 ? Math.max(...knownRounds) : 0
     if (knownRounds === undefined || data.round > latestKnown) {
@@ -56,7 +63,12 @@ export function planRefetch(
 
 /** Union of plans: flags are OR-ed, the notice with the highest round wins. */
 export function mergePlans(a: RefetchPlan, b: RefetchPlan): RefetchPlan {
-  const merged: RefetchPlan = { list: a.list || b.list, state: a.state || b.state, diff: a.diff || b.diff }
+  const merged: RefetchPlan = {
+    list: a.list || b.list,
+    state: a.state || b.state,
+    lessons: a.lessons || b.lessons,
+    diff: a.diff || b.diff,
+  }
   const notice = !a.notice ? b.notice : !b.notice ? a.notice : b.notice.round >= a.notice.round ? b.notice : a.notice
   if (notice) merged.notice = notice
   return merged

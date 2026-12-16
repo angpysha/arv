@@ -2,10 +2,12 @@
 // Same origin, relative `/api/...` paths. Abort and network errors propagate unchanged.
 
 import type {
+  AuthorLessonBody,
   CreateThreadBody,
   Comment,
   Diff,
   FileContent,
+  LessonList,
   PatchThreadBody,
   ReviewList,
   ReviewState,
@@ -106,4 +108,28 @@ export function patchThread(threadId: string, patch: PatchThreadBody): Promise<T
 export function setVerdict(id: string, n: number, verdict: SettableVerdict, note: string | null): Promise<ReviewState> {
   const trimmed = note === null || note.trim() === '' ? null : note
   return request<ReviewState>('POST', `/api/reviews/${enc(id)}/rounds/${n}/verdict`, { verdict, note: trimmed })
+}
+
+// Lessons (specs/007-lessons/contracts/rest-api.md).
+
+/** `GET /api/lessons`. */
+export function getLessons(signal?: AbortSignal): Promise<LessonList> {
+  return request<LessonList>('GET', '/api/lessons', undefined, signal)
+}
+
+/** `POST /api/threads/{t}/lesson/approve`: as proposed, or with the human's title and text (both or neither). */
+export function approveLesson(threadId: string, edit?: { title: string; body: string }): Promise<Thread> {
+  const body = edit ? { title: edit.title, body: edit.body } : {}
+  return request<Thread>('POST', `/api/threads/${enc(threadId)}/lesson/approve`, body)
+}
+
+/** `POST /api/threads/{t}/lesson/reject` with a note for the agent. */
+export function rejectLesson(threadId: string, note: string): Promise<Thread> {
+  return request<Thread>('POST', `/api/threads/${enc(threadId)}/lesson/reject`, { note })
+}
+
+/** `POST /api/threads/{t}/lesson`: the human writes the lesson (or names the one it repeats); approved at once. */
+export function authorLesson(threadId: string, lesson: AuthorLessonBody): Promise<Thread> {
+  const body = 'repeats' in lesson ? { repeats: lesson.repeats } : { title: lesson.title, body: lesson.body }
+  return request<Thread>('POST', `/api/threads/${enc(threadId)}/lesson`, body)
 }

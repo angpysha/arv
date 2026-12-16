@@ -38,3 +38,24 @@ git switch -q -c feature && printf 'a\nb\n' > a.txt
 _Заповнюється у фазі «Завершення» (T027) фактичним виводом._
 
 - Базова точка (T001, 2026-11-26, до змін 007): `dotnet test -p:ArvSkipWeb=true` — 1598 passed; `npm test` — 117 passed.
+
+### Перевірка UI (T025, 2026-12-16, збірка 007, тимчасовий репозиторій, вбудований браузер)
+
+- US1: позначка «Lesson» на треді → блок «Waiting for the agent…» з’являється без перезавантаження;
+  `arv lesson propose t1 …` з CLI → пропозиція в картці треда за подією `lesson.updated`.
+- US2: «Edit» → назву змінено → «Approve» → блок «Lesson · approved» з посиланням на урок; файл має
+  виправлену назву. «Reject» з приміткою → «proposal rejected», примітку видно, «Write it yourself» доступна.
+- US3: `arv lesson propose t2 --repeats …` → «This repeats <урок> — seen once so far»; «Approve» →
+  «seen twice so far», `count: 2`, два походження.
+- US5: «Write it yourself» на новому позначеному треді: порожня форма → «Give the lesson a title.»;
+  назва й текст → «Approve» → урок затверджено одразу, автор «You». Вкладка «Repeat of a lesson» на
+  іншому треді → вибір уроку → «Approve» → «seen 3 times so far».
+- Зняття позначки з треда з очікуваною пропозицією → «Lesson · proposal withdrawn».
+- US4: `/lessons` — уроки за лічильником, текст із переносами, походження; рядок з чужим `store_key`
+  (дописаний руками) — без посилання; нечитабельний файл — у попередженні «Skipped…»; посилання з картки
+  треда відкриває `/lessons#<id>` і підсвічує урок.
+
+![Пропозиція агента, темна тема](screenshots/proposal-dark.jpg)
+![Затверджений урок людини, світла тема](screenshots/approved-light.jpg)
+![Сторінка /lessons, темна тема](screenshots/lessons-dark.jpg)
+![Сторінка /lessons, світла тема, підсвічений урок](screenshots/lessons-light.jpg)

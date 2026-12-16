@@ -8,6 +8,7 @@ export type View =
 export type Route =
   | { kind: 'list' }
   | { kind: 'review'; id: string; view: View }
+  | { kind: 'lessons' }
   | { kind: 'not_found' }
 
 export interface ParsedRoute {
@@ -39,11 +40,12 @@ function intParam(params: URLSearchParams, name: string): Param {
 
 /**
  * Parses `location.pathname` and `location.search` (with or without `?`) into a route.
- * `/` → list; `/reviews/{id}` (optional trailing slash) → review; `?from&to` wins over `?round`
+ * `/` → list; `/lessons` → lessons (007); `/reviews/{id}` (optional trailing slash) → review; `?from&to` wins over `?round`
  * and is normalized to `from <= to`. Anything malformed → not_found.
  */
 export function parseRoute(pathname: string, search: string): ParsedRoute {
   if (pathname === '/' || pathname === '') return { route: { kind: 'list' }, rewrite: false }
+  if (pathname === '/lessons' || pathname === '/lessons/') return { route: { kind: 'lessons' }, rewrite: false }
 
   const match = /^\/reviews\/([^/]+)\/?$/.exec(pathname)
   if (!match) return notFound
@@ -81,6 +83,8 @@ export function formatRoute(route: Route): string {
       return '/'
     case 'not_found':
       return '/'
+    case 'lessons':
+      return '/lessons'
     case 'review': {
       const base = `/reviews/${encodeURIComponent(route.id)}`
       const v = route.view

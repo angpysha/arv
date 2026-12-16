@@ -84,54 +84,8 @@ public sealed class LessonService
 
         var editedTitle = title is null ? null : LessonText.NormalizeTitle(title);
         var editedBody = body is null ? null : LessonText.NormalizeBody(body);
-        return InDecisionTransaction(thread, (connection, review, view, pending) =>
-        {
-            var now = time.GetUtcNow();
-            var occurrence = new LessonOccurrence(
-                now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                store.StoreKey,
-                review.Id,
-                thread,
-                review.Branch,
-                view.Thread.File,
-                view.Thread.LineStart,
-                view.Thread.LineEnd);
-
-            string lesson;
-            string? approvedTitle = null;
-            string? approvedBody = null;
-            if (pending.Kind == LessonProposalKind.Repeat)
-            {
-                if (editedTitle is not null)
-                {
-                    throw new ReviewException(
-                        ReviewErrorKind.Invalid, "a repeat of an existing lesson cannot be edited; approve or reject it.");
-                }
-
-                lesson = pending.Repeats!;
-                if (!directory.TryReadModel(lesson, out var model, out var error))
-                {
-                    throw UnreadableLesson(lesson, error);
-                }
-
-                if (!LessonFile.HasOccurrence(model, store.StoreKey, review.Id, thread))
-                {
-                    directory.WriteAtomic(lesson, LessonFile.Render(LessonFile.AddOccurrence(model, occurrence)));
-                }
-            }
-            else
-            {
-                approvedTitle = editedTitle ?? pending.Title!;
-                approvedBody = editedBody ?? pending.Body!;
-                lesson = FindWrittenBefore(review.Id, thread)
-                    ?? WriteNew(approvedTitle, approvedBody, occurrence);
-            }
-
-            LessonRepository.MarkApproved(
-                connection, pending.Id, lesson, approvedTitle, approvedBody, UtcTimestamp.Format(now));
-            return LessonRepository.FindByStatus(connection, thread, LessonProposalStatus.Approved)
-                ?? throw new ArvException($"corrupted data: lesson proposal of thread {thread.Format()} was not approved");
-        });
+        return InDecisionTransaction(
+            thread, (connection, review, view, pending) => ApprovePending(connection, review, view, pending, editedTitle, editedBody));
     }
 
     /// <summary>Rejects the <c>pending</c> proposal of <paramref name="thread"/> with a note for the agent (FR-008).</summary>
@@ -147,6 +101,111 @@ public sealed class LessonService
                 connection, pending.Id, LessonProposalStatus.Rejected, normalized, UtcTimestamp.Format(time.GetUtcNow()));
             return LessonRepository.ListForReview(connection, pending.Review).Single(p => p.Id == pending.Id);
         });
+    }
+
+    // ---- the human writes the lesson (US5) --------------------------------------------------
+
+    /// <summary>
+    /// Records the human's own <c>new</c> proposal for <paramref name="thread"/> and approves it in the same
+    /// transaction (US5); a pending proposal of the agent becomes <c>superseded</c>.
+    /// </summary>
+    /// <exception cref="ReviewException">As <see cref="Propose"/> and <see cref="Approve"/>.</exception>
+    public LessonProposal AuthorAndApprove(ThreadId thread, string title, string body)
+    {
+        var normalizedTitle = LessonText.NormalizeTitle(title);
+        var normalizedBody = LessonText.NormalizeBody(body);
+        return InProposalTransaction(thread, connection =>
+        {
+            var pending = Insert(
+                connection, thread, Author.Human, LessonProposalKind.New, normalizedTitle, normalizedBody, repeats: null);
+            return ApproveInserted(connection, pending);
+        });
+    }
+
+    /// <summary>
+    /// Records the human's <c>repeat</c> of lesson <paramref name="lessonId"/> for <paramref name="thread"/> and
+    /// approves it in the same transaction (US5).
+    /// </summary>
+    /// <exception cref="ReviewException">As <see cref="ProposeRepeat"/> and <see cref="Approve"/>.</exception>
+    public LessonProposal AuthorRepeatAndApprove(ThreadId thread, string lessonId)
+    {
+        var id = LessonText.ValidateLessonId(lessonId);
+        return InProposalTransaction(thread, connection =>
+        {
+            EnsureReadable(id);
+            var pending = Insert(
+                connection, thread, Author.Human, LessonProposalKind.Repeat, title: null, body: null, repeats: id);
+            return ApproveInserted(connection, pending);
+        });
+    }
+
+    private LessonProposal ApproveInserted(SqliteConnection connection, LessonProposal pending)
+    {
+        var review = ReviewRepository.FindReview(connection, pending.Review)
+            ?? throw new ArvException($"corrupted data: review {pending.Review.Format()} is missing");
+        var view = ReviewRepository.FindThreadView(connection, pending.Thread)
+            ?? throw new ArvException($"corrupted data: thread {pending.Thread.Format()} is missing");
+        return ApprovePending(connection, review, view, pending, editedTitle: null, editedBody: null);
+    }
+
+    /// <summary>
+    /// Writes or updates the lesson file of <paramref name="pending"/> and marks it approved (research R-ATOMIC-1);
+    /// runs inside the caller's write transaction.
+    /// </summary>
+    private LessonProposal ApprovePending(
+        SqliteConnection connection,
+        Review review,
+        ThreadView view,
+        LessonProposal pending,
+        string? editedTitle,
+        string? editedBody)
+    {
+        var thread = pending.Thread;
+        var now = time.GetUtcNow();
+        var occurrence = new LessonOccurrence(
+            now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            store.StoreKey,
+            review.Id,
+            thread,
+            review.Branch,
+            view.Thread.File,
+            view.Thread.LineStart,
+            view.Thread.LineEnd);
+
+        string lesson;
+        string? approvedTitle = null;
+        string? approvedBody = null;
+        if (pending.Kind == LessonProposalKind.Repeat)
+        {
+            if (editedTitle is not null)
+            {
+                throw new ReviewException(
+                    ReviewErrorKind.Invalid, "a repeat of an existing lesson cannot be edited; approve or reject it.");
+            }
+
+            lesson = pending.Repeats!;
+            if (!directory.TryReadModel(lesson, out var model, out var error))
+            {
+                throw UnreadableLesson(lesson, error);
+            }
+
+            if (!LessonFile.HasOccurrence(model, store.StoreKey, review.Id, thread))
+            {
+                directory.WriteAtomic(lesson, LessonFile.Render(LessonFile.AddOccurrence(model, occurrence)));
+            }
+        }
+        else
+        {
+            approvedTitle = editedTitle ?? pending.Title!;
+            approvedBody = editedBody ?? pending.Body!;
+            lesson = FindWrittenBefore(review.Id, thread)
+                ?? WriteNew(approvedTitle, approvedBody, occurrence);
+        }
+
+        LessonRepository.MarkApproved(
+            connection, pending.Id, lesson, approvedTitle, approvedBody, UtcTimestamp.Format(now));
+        return LessonRepository.FindByStatus(connection, thread, LessonProposalStatus.Approved)
+            ?? throw new ArvException($"corrupted data: lesson proposal of thread {thread.Format()} was not approved");
     }
 
     /// <summary>The id of an existing lesson file that already records this review and thread (an approval that did not commit).</summary>

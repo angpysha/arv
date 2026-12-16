@@ -24,7 +24,7 @@ const posixFile = file(POSIX, [ctx(1, 1), add(2)])
 function thread(id: string, f: string, side: Side, line_end: number, round = 2, extra: Partial<Thread> = {}): Thread {
   return {
     id, review: 'r_1', round, file: f, side, line_start: line_end, line_end,
-    type: 'suggestion', status: 'open', is_lesson: false, comments: [], ...extra,
+    type: 'suggestion', status: 'open', is_lesson: false, lesson: null, comments: [], ...extra,
   }
 }
 

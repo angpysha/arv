@@ -10,6 +10,11 @@ describe('parseRoute', () => {
     expect(parseRoute('/reviews/r_12', '').route).toEqual({ kind: 'review', id: 'r_12', view: { mode: 'round', n: null } })
   })
 
+  it('parses the lessons page, with or without a trailing slash', () => {
+    expect(parseRoute('/lessons', '')).toEqual({ route: { kind: 'lessons' }, rewrite: false })
+    expect(parseRoute('/lessons/', '?x=1')).toEqual({ route: { kind: 'lessons' }, rewrite: false })
+  })
+
   it('tolerates a trailing slash', () => {
     expect(parseRoute('/reviews/r_1/', '').route.kind).toBe('review')
   })
@@ -56,6 +61,8 @@ describe('parseRoute', () => {
     ['/reviews', ''],
     ['/reviews/r_1/extra', ''],
     ['/other', ''],
+    ['/lessons/x', ''],
+    ['/Lessons', ''],
     ['/reviews/%E0%A4%A', ''],
     ['/reviews/r_1', '?round=0'],
     ['/reviews/r_1', '?round=01'],
@@ -94,12 +101,13 @@ describe('formatRoute', () => {
   it('formats every route kind', () => {
     expect(formatRoute({ kind: 'list' })).toBe('/')
     expect(formatRoute({ kind: 'not_found' })).toBe('/')
+    expect(formatRoute({ kind: 'lessons' })).toBe('/lessons')
     expect(formatRoute({ kind: 'review', id: 'r_3', view: { mode: 'round', n: null } })).toBe('/reviews/r_3')
     expect(formatRoute({ kind: 'review', id: 'r_3', view: { mode: 'round', n: 2 } })).toBe('/reviews/r_3?round=2')
     expect(formatRoute({ kind: 'review', id: 'r_3', view: { mode: 'interdiff', from: 1, to: 2 } })).toBe('/reviews/r_3?from=1&to=2')
   })
 
-  it.each(['/', '/reviews/r_7', '/reviews/r_7?round=4', '/reviews/r_7?from=2&to=5'])('round-trips %s', (url) => {
+  it.each(['/', '/lessons', '/reviews/r_7', '/reviews/r_7?round=4', '/reviews/r_7?from=2&to=5'])('round-trips %s', (url) => {
     const q = url.indexOf('?')
     const path = q < 0 ? url : url.slice(0, q)
     const search = q < 0 ? '' : url.slice(q)
