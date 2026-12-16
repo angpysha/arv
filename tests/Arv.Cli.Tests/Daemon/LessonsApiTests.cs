@@ -243,6 +243,60 @@ public sealed class LessonsApiTests
         Assert.AreEqual("pending", state.Root.GetProperty("threads")[0].GetProperty("lesson").GetProperty("status").GetString());
     }
 
+    // ---- GET /api/lessons -------------------------------------------------------------------
+
+    [TestMethod]
+    public async Task ListLessons_WithoutDirectory_IsEmpty()
+    {
+        await using var d = await TestDaemon.StartAsync();
+
+        using var r = await d.GetAsync("/api/lessons");
+
+        Assert.AreEqual(HttpStatusCode.OK, r.Status, r.Body);
+        Assert.AreEqual("""{"lessons":[],"skipped":[]}""", r.Body);
+    }
+
+    [TestMethod]
+    public async Task ListLessons_HasOccurrencesAndSkipped_AndShowsHandEdits()
+    {
+        await using var d = await TestDaemon.StartAsync();
+        var thread = MarkedThread(d);
+        using (var approved = await d.PostJsonAsync($"/api/threads/{thread.Format()}/lesson/approve", "{}"))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, approved.Status, approved.Body);
+        }
+
+        File.WriteAllText(d.Repo.PathOf(".arv/lessons/broken.md"), "no front matter\n");
+
+        using (var r = await d.GetAsync("/api/lessons"))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, r.Status, r.Body);
+            var lesson = r.Root.GetProperty("lessons")[0];
+            AssertKeys(lesson, ["id", "title", "count", "created", "updated", "body", "file", "occurrences"]);
+            Assert.AreEqual("compare-strings-ordinally", lesson.GetProperty("id").GetString());
+            Assert.AreEqual("Compare strings ordinally", lesson.GetProperty("title").GetString());
+            Assert.AreEqual(1, lesson.GetProperty("count").GetInt32());
+            Assert.AreEqual("Pass Ordinal.", lesson.GetProperty("body").GetString());
+            Assert.AreEqual(".arv/lessons/compare-strings-ordinally.md", lesson.GetProperty("file").GetString());
+            var occurrence = lesson.GetProperty("occurrences")[0];
+            AssertKeys(occurrence, ["date", "store_key", "review", "thread", "branch", "file", "line_start", "line_end"]);
+            Assert.AreEqual(d.Opened.Store.StoreKey, occurrence.GetProperty("store_key").GetString());
+            Assert.AreEqual("r_1", occurrence.GetProperty("review").GetString());
+            Assert.AreEqual("t1", occurrence.GetProperty("thread").GetString());
+            Assert.AreEqual("feature", occurrence.GetProperty("branch").GetString());
+            Assert.AreEqual("a.txt", occurrence.GetProperty("file").GetString());
+            Assert.AreEqual(1, occurrence.GetProperty("line_start").GetInt32());
+            Assert.AreEqual(2, occurrence.GetProperty("line_end").GetInt32());
+            Assert.AreEqual(".arv/lessons/broken.md", r.Root.GetProperty("skipped")[0].GetString());
+        }
+
+        // US4-4: a hand edit of the text shows on the next read.
+        var path = LessonFile(d, "compare-strings-ordinally");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("Pass Ordinal.", "Edited by hand.", StringComparison.Ordinal));
+        using var edited = await d.GetAsync("/api/lessons");
+        Assert.AreEqual("Edited by hand.", edited.Root.GetProperty("lessons")[0].GetProperty("body").GetString());
+    }
+
     // ---- Thread.lesson ----------------------------------------------------------------------
 
     [TestMethod]

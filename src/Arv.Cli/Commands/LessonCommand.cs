@@ -20,6 +20,7 @@ public sealed class LessonCommand : ICommand
         + "Lessons from threads the human marked as lessons.\n"
         + "\n"
         + "Subcommands:\n"
+        + "  list       list approved lessons with their repeat counts\n"
         + "  propose    propose the wording of a lesson for a marked thread\n"
         + "\n"
         + "Run 'arv lesson <subcommand> --help' for details.\n";
@@ -34,6 +35,11 @@ public sealed class LessonCommand : ICommand
         + "  --title <title>         lesson title, one line of 1 to 120 characters\n"
         + "  -m, --message <text>    lesson text, 1 to 4000 characters\n"
         + "  --repeats <lesson-id>   the thread repeats an existing lesson (see arv lesson list)\n";
+
+    private const string ListUsage =
+        "Usage: arv lesson list\n"
+        + "\n"
+        + "Lists approved lessons in .arv/lessons/, most repeated first.\n";
 
     private static readonly string[] HelpFlags = ["--help", "-h"];
     private static readonly string[] ProposeOptions = ["--title", "-m", "--message", "--repeats"];
@@ -61,6 +67,7 @@ public sealed class LessonCommand : ICommand
 
         return sub switch
         {
+            "list" => List(ctx, rest),
             "propose" => Propose(ctx, rest),
             _ => throw new ArvException($"unknown subcommand '{sub}' for '{Name}'. Run 'arv {Name} --help'."),
         };
@@ -139,6 +146,32 @@ public sealed class LessonCommand : ICommand
             OutputFormat.Json => LessonOutput.ProposeJson(proposal, waiting),
             OutputFormat.Toon => LessonOutput.ProposeToon(proposal, waiting),
             _ => LessonOutput.ProposeHuman(proposal, waiting),
+        });
+        return ExitCodes.Ok;
+    }
+
+    /// <summary>Reads only the lesson files: the store is never opened and <c>.arv/</c> is never created.</summary>
+    private static int List(CommandContext ctx, IReadOnlyList<string> rawArgs)
+    {
+        const string command = "lesson list";
+        var args = ArgReader.Parse(command, rawArgs, HelpFlags, []);
+        if (args.Has("--help") || args.Has("-h"))
+        {
+            ctx.Out.Write(ListUsage);
+            return ExitCodes.Ok;
+        }
+
+        if (args.Positionals.Count > 0)
+        {
+            throw new ArvException($"unexpected argument '{args.Positionals[0]}' for '{command}'. Run 'arv {command} --help'.");
+        }
+
+        var catalog = new LessonDirectory(ctx.Repo.Root).List();
+        ctx.Out.Write(ctx.Format switch
+        {
+            OutputFormat.Json => LessonOutput.ListJson(catalog),
+            OutputFormat.Toon => LessonOutput.ListToon(catalog),
+            _ => LessonOutput.ListHuman(catalog),
         });
         return ExitCodes.Ok;
     }

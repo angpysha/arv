@@ -58,6 +58,31 @@ internal sealed record LessonProposalDto(
     string CreatedAt,
     string? DecidedAt);
 
+/// <summary>One line of a lesson's <c>## Occurrences</c>.</summary>
+internal sealed record LessonOccurrenceDto(
+    string Date,
+    string StoreKey,
+    string Review,
+    string Thread,
+    string Branch,
+    string File,
+    int LineStart,
+    int LineEnd);
+
+/// <summary>An approved lesson read from its file.</summary>
+internal sealed record LessonDto(
+    string Id,
+    string Title,
+    int Count,
+    string Created,
+    string Updated,
+    string Body,
+    string File,
+    IReadOnlyList<LessonOccurrenceDto> Occurrences);
+
+/// <summary><c>GET /api/lessons</c>.</summary>
+internal sealed record LessonListDto(IReadOnlyList<LessonDto> Lessons, IReadOnlyList<string> Skipped);
+
 /// <summary><c>POST /api/threads/{t}/lesson/approve</c>: <c>{}</c>, or the human's edit with both keys.</summary>
 internal sealed record ApproveLessonRequest(string? Title = null, string? Body = null);
 
@@ -197,6 +222,26 @@ internal static class ApiMapper
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(options);
         return ToDto(view, options.CreateLessons().Current(view.Thread.ReviewId).GetValueOrDefault(view.Thread.Id));
+    }
+
+    public static LessonListDto ToDto(LessonCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        var lessons = catalog.Lessons
+            .Select(l => new LessonDto(
+                l.Id,
+                l.Title,
+                l.Count,
+                l.Created,
+                l.Updated,
+                l.Body,
+                l.RelativePath,
+                l.Occurrences
+                    .Select(o => new LessonOccurrenceDto(
+                        o.Date, o.StoreKey, o.Review.Format(), o.Thread.Format(), o.Branch, o.File, o.LineStart, o.LineEnd))
+                    .ToArray()))
+            .ToArray();
+        return new LessonListDto(lessons, catalog.Skipped.ToArray());
     }
 
     /// <summary>For <c>new</c>, the approved title and text once approved, else the proposed ones.</summary>

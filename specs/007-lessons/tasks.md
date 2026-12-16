@@ -73,8 +73,8 @@ description: "Task list for 007-lessons"
 
 ## Phase 5: User Story 4 — перелік (P2)
 
-- [ ] T020 [US4] `arv lesson list` у `LessonCommand.cs` + `LessonOutput` (list: TOON/JSON/людський, `skipped`), `LessonService.List()`; `GET /api/lessons` у `LessonEndpoints.cs` (`LessonDto`, `LessonOccurrenceDto`, `LessonListDto`)
-- [ ] T021 [US4] Тести: `LessonCommandTests` (list: порожньо, без теки — тека не створюється й база не відкривається, порядок, пропущені, кирилична назва, `--format json`), `LessonsApiTests` (`GET /api/lessons` з походженнями й `skipped`; ручна правка тексту видна — US4-4); продуктивність: `arv lesson list` на 500 файлах ≤ 200 мс (plan, Performance Goals)
+- [x] T020 [US4] `arv lesson list` у `LessonCommand.cs` + `LessonOutput` (list: TOON/JSON/людський, `skipped`), `LessonService.List()`; `GET /api/lessons` у `LessonEndpoints.cs` (`LessonDto`, `LessonOccurrenceDto`, `LessonListDto`)
+- [x] T021 [US4] Тести: `LessonCommandTests` (list: порожньо, без теки — тека не створюється й база не відкривається, порядок, пропущені, кирилична назва, `--format json`), `LessonsApiTests` (`GET /api/lessons` з походженнями й `skipped`; ручна правка тексту видна — US4-4); продуктивність: `arv lesson list` на 500 файлах ≤ 200 мс (plan, Performance Goals)
 
 **Checkpoint**: зелені тести → `arv submit -m "007 phase 5: US4 list"`, апрув, коміт.
 

@@ -16,6 +16,7 @@ namespace Arv.Cli.Daemon.Api;
 [JsonSerializable(typeof(ReviewListDto))]
 [JsonSerializable(typeof(ReviewStateDto))]
 [JsonSerializable(typeof(ThreadDto))]
+[JsonSerializable(typeof(LessonListDto))]
 [JsonSerializable(typeof(CommentDto))]
 [JsonSerializable(typeof(DiffDto))]
 [JsonSerializable(typeof(FileContentDto))]
