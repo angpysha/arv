@@ -77,12 +77,12 @@ stdin — рядки `<local ref> <local sha> <remote ref> <remote sha>` (`\r\n`
 | `changes_requested` | `review r_N round M has changes requested.` | `Fix the open threads, then run arv submit -m <summary>.` |
 | рев'ю `closed` | `review r_N is closed.` | `Run arv submit -m <summary> to start a new review.` |
 | знімок ≠ апрув | `files changed since review r_N round M was approved.` | `Run arv submit -m <summary>, then wait for the verdict.` |
-| передбачене дерево коміту ≠ апрув | `the commit would not contain exactly the approved state of review r_N round M.` | `Stage everything with git add -A so the index matches the approved files, then commit.` |
-| commit зі шляхами / `-o -i -p --interactive --pathspec-from-file` | `path-limited or interactive commits bypass the review.` | `Commit all approved changes: git add -A && git commit -m <message>.` |
+| передбачене дерево коміту ≠ апрув | `the commit would contain changes that are not in the approved state of review r_N round M.` | `Stage only approved files (git add -A for all of them, or git add <files> for part), then commit.` |
+| commit зі шляхами / `-o -i -p --interactive --pathspec-from-file` | `path-limited or interactive commits bypass the review.` | `Stage the approved files first (git add -A, or git add <files>), then run git commit -m <message>.` |
 | сегмент перед commit | `'<segment>' runs before git commit and may change files.` | `Run git commit as a separate command.` |
 | `git add -p/-i/-e` перед commit | `interactive git add cannot be checked.` | `Use git add -A, then commit.` |
 | форма push | `this git push form is not allowed: <token>.` | `Push only the current branch: git push [<remote>] [<branch>].` |
-| `HEAD` ≠ апрув (push, PR) | `HEAD does not match the approved state of review r_N round M.` | `Commit exactly the approved state, or submit a new round.` |
+| `HEAD` ≠ апрув (push, PR) | `HEAD contains changes that are not in the approved state of review r_N round M.` | `Commit only approved changes, or submit a new round.` |
 | PR: `HEAD` ≠ `@{u}` / немає upstream | `HEAD is not pushed to its upstream; the pull request would show other changes.` | `Push the approved commit first, then create the pull request.` |
 | PR: `--head` іншої гілки | `pull requests from another branch ('<h>') are not allowed.` | `Create the pull request from the current branch.` |
 | нерозбірна команда | `cannot analyse this command safely (<why>).` | `Run git commit, git push or gh pr create as a plain command.` |

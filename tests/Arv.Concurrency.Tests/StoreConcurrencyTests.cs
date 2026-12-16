@@ -1,12 +1,17 @@
+using Arv.Core;
+using Arv.Core.Tests;
 using Arv.Core.Storage;
 using Arv.Core.Tests.TestSupport;
 using Arv.TestSupport;
 
-namespace Arv.Core.Tests;
+namespace Arv.Concurrency.Tests;
 
 [TestClass]
-public sealed class ConcurrencyTests
+public sealed class StoreConcurrencyTests
 {
+    [TestInitialize]
+    public void RequireConcurrencyTest() => ConcurrencyGate.Require();
+
     private const int Parallelism = 10;
 
     [TestMethod]

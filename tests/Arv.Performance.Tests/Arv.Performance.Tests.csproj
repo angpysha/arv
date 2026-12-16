@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Performance tests: not unit tests. Every test is Inconclusive unless ARV_PERF_TEST=1, so a plain
+    'dotnet test' and CI stay unit-only. Run: ARV_PERF_TEST=1 dotnet test tests/Arv.Performance.Tests
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+    <RootNamespace>Arv.Performance.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="4.5.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Shared test helpers, linked rather than referenced (test projects are executables). -->
+    <Compile Include="..\Arv.Core.Tests\TestSupport\TempGitRepo.cs" Link="TestSupport\TempGitRepo.cs" />
+    <Compile Include="..\Arv.Core.Tests\TestSupport\GateRepo.cs" Link="TestSupport\GateRepo.cs" />
+    <Compile Include="..\Arv.Cli.Tests\TestSupport\*.cs" Link="TestSupport\%(Filename)%(Extension)" />
+    <Compile Include="..\Arv.Cli.Tests\Mcp\McpTestSupport.cs" Link="TestSupport\McpTestSupport.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Arv.Cli\Arv.Cli.csproj" />
+  </ItemGroup>
+</Project>

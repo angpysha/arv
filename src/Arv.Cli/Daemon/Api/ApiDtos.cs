@@ -75,6 +75,9 @@ internal sealed record FileDiffDto(
 /// <summary>Round diff: <see cref="From"/> is null (the round's base). Interdiff: both are round numbers.</summary>
 internal sealed record DiffDto(string Review, int? From, int To, IReadOnlyList<FileDiffDto> Files);
 
+/// <summary>Body of <c>GET /api/reviews/{id}/rounds/{n}/file</c>: the file text in that round's snapshot.</summary>
+internal sealed record FileContentDto(string Review, int Round, string Path, string Text);
+
 internal sealed record ErrorBodyDto(string Code, string Message);
 
 internal sealed record ErrorDto(ErrorBodyDto Error);

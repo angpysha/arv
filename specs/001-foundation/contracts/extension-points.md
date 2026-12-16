@@ -170,3 +170,21 @@ public static class EmbeddedWeb
 Команди `arv gate` і `arv init` — `src/Arv.Cli/Commands/`; `GateCommand(Func<Stream>? stdin,
 Func<string,string?>? environment)` і `InitCommand(Func<string,string?>? environment)` мають шви для тестів
 у конструкторі, тож `ConsoleIo`/`CommandContext` не змінювалися.
+
+## 8. MCP-сервер (`Arv.Cli.Mcp`, 010)
+
+Нова тека `src/Arv.Cli/Mcp/`; `Arv.Core` не змінювався, міграцій немає. Деталі —
+[010 contracts/mcp.md](../../010-mcp/contracts/mcp.md), [data-model](../../010-mcp/data-model.md).
+
+- `McpCommand` (`arv mcp`) — рядок у `CommandRegistry`; шов для тестів —
+  `McpCommand(Func<Stream> openInput, Func<Stream> openOutput)`.
+- `McpServer` (stdio JSON-RPC 2.0, рядки до 4 MiB), `JsonRpc`, `LineReader`; без мережі (FR-021).
+- `McpTools` — шість інструментів і відображення аргументів у argv CLI; `ToolRunner` виконує argv тим самим
+  `Dispatcher.Run` з виводом у пам'ять. Новий інструмент = визначення в `McpTools.All` + гілка в
+  `McpTools.Prepare`; доменні правила лишаються в командах і `Arv.Core`.
+- `ReviewsCommand` (`internal`, не в `CommandRegistry`) + `Output/ReviewsOutput` — вивід інструмента `reviews`.
+- `WaitCommand(CancellationToken cancellation = default)` і
+  `VerdictWaiter.Wait(id, initial, timeout, CancellationToken = default)` — скасування `wait` з MCP; CLI
+  передає типовий токен, вивід і коди не змінилися.
+- Тести: `tests/Arv.Cli.Tests/TestSupport/IMcpClient.cs` (`IMcpClient`, `IMcpHost`), `McpClient` +
+  `InProcessMcp` (сервер у процесі над `Pipe`), `McpProcess` (apphost).

@@ -22,6 +22,39 @@ public sealed class ReviewsReadApiTests
     private static readonly string[] FileKeys =
         ["path", "old_path", "status", "old_mode", "new_mode", "is_binary", "is_too_large", "added", "deleted", "hunks"];
 
+    // ---- file (markdown preview) -----------------------------------------------------------------
+
+    [TestMethod]
+    public async Task File_OfRound_ReturnsTextWithKeys()
+    {
+        await using var d = await TestDaemon.StartAsync();
+        using var r = await d.GetAsync("/api/reviews/r_1/rounds/1/file?path=a.txt");
+
+        Assert.AreEqual(HttpStatusCode.OK, r.Status);
+        AssertKeys(r.Root, ["review", "round", "path", "text"]);
+        Assert.AreEqual("r_1", r.Root.GetProperty("review").GetString());
+        Assert.AreEqual(1, r.Root.GetProperty("round").GetInt32());
+        Assert.AreEqual("a.txt", r.Root.GetProperty("path").GetString());
+        Assert.AreEqual("a\nb\nc\n", r.Root.GetProperty("text").GetString());
+    }
+
+    [TestMethod]
+    [DataRow("/api/reviews/r_1/rounds/1/file", 400, "invalid_request")]
+    [DataRow("/api/reviews/r_1/rounds/1/file?path=", 400, "invalid_request")]
+    [DataRow("/api/reviews/r_1/rounds/1/file?path=a.txt&path=b.txt", 400, "invalid_request")]
+    [DataRow("/api/reviews/r_1/rounds/1/file?path=..%2Fa.txt", 400, "invalid")]
+    [DataRow("/api/reviews/r_1/rounds/1/file?path=missing.md", 404, "not_found")]
+    [DataRow("/api/reviews/r_1/rounds/2/file?path=a.txt", 404, "not_found")]
+    [DataRow("/api/reviews/r_9/rounds/1/file?path=a.txt", 404, "not_found")]
+    public async Task File_BadRequests_MapToErrors(string url, int status, string code)
+    {
+        await using var d = await TestDaemon.StartAsync();
+        using var r = await d.GetAsync(url);
+
+        Assert.AreEqual(status, (int)r.Status);
+        Assert.AreEqual(code, r.Root.GetProperty("error").GetProperty("code").GetString());
+    }
+
     // ---- list ---------------------------------------------------------------------------------
 
     [TestMethod]

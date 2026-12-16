@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Concurrency tests: not unit tests. They race parallel threads and processes, so a pass or a failure
+    does not repeat. Every test is Inconclusive unless ARV_CONCURRENCY_TEST=1, so a plain 'dotnet test'
+    and CI stay unit-only. Run: ARV_CONCURRENCY_TEST=1 dotnet test tests/Arv.Concurrency.Tests
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+    <RootNamespace>Arv.Concurrency.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="4.5.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Shared test helpers, linked rather than referenced (test projects are executables). -->
+    <Compile Include="..\Arv.Core.Tests\TestSupport\*.cs" Link="TestSupport\Core\%(Filename)%(Extension)" />
+    <Compile Include="..\Arv.Cli.Tests\TestSupport\*.cs" Link="TestSupport\Cli\%(Filename)%(Extension)" />
+    <Compile Include="..\Arv.Cli.Tests\Mcp\McpTestSupport.cs" Link="TestSupport\Cli\McpTestSupport.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Arv.Cli\Arv.Cli.csproj" />
+  </ItemGroup>
+</Project>

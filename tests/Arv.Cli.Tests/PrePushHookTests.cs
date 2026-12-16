@@ -138,7 +138,7 @@ public sealed class PrePushHookTests
         Assert.AreNotEqual(0, push.ExitCode, push.Stdout + push.Stderr);
         StringAssert.Contains(
             push.Stderr,
-            "arv gate: refs/heads/feature: HEAD does not match the approved state of review r_1 round 1. Next: " + GateReasons.NextCommitApproved,
+            "arv gate: refs/heads/feature: HEAD contains changes that are not in the approved state of review r_1 round 1. Next: " + GateReasons.NextCommitApproved,
             StringComparison.Ordinal);
         Assert.AreEqual(string.Empty, RemoteRef(repo, remote, "feature"));
     }

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using Arv.Cli.Tests.TestSupport;
@@ -11,6 +10,9 @@ namespace Arv.Cli.Tests.Daemon;
 public sealed class EventsApiTests
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
+
+    /// <summary>Only a hang should fail, not a slow machine.</summary>
+    private static readonly TimeSpan HangTimeout = TimeSpan.FromSeconds(10);
 
     [TestMethod]
     public async Task Stream_HasHeaders_RetryPreamble_AndReadyFirst()
@@ -124,35 +126,28 @@ public sealed class EventsApiTests
         await ExpectAsync(sse, "review.updated", """{"review":"r_1","status":"closed"}""");
     }
 
-    /// <summary>SC-004: a commit by a separate <c>arv submit</c> process arrives within 1 s, 10 times.</summary>
+    /// <summary>
+    /// SC-004: every commit by a separate <c>arv submit</c> process reaches the stream as <c>round.created</c>,
+    /// 10 times in a row. Latency is measured in <c>Arv.Performance.Tests</c>.
+    /// </summary>
     [TestMethod]
-    public async Task SubmitFromAnotherProcess_ArrivesWithinOneSecond()
+    public async Task SubmitFromAnotherProcess_Arrives()
     {
         await using var d = await TestDaemon.StartAsync();
         await using var sse = await d.OpenEventsAsync();
-        var worst = TimeSpan.Zero;
 
         for (var i = 0; i < 10; i++)
         {
             var round = i + 2;
             d.Repo.WriteFile("a.txt", "a\nb\nc\n" + i.ToString(CultureInfo.InvariantCulture) + "\n");
             var result = ArvRepoHelpers.RunArv(d.Repo, "submit", "-m", "x");
-            var exited = Stopwatch.StartNew();
             Assert.AreEqual(0, result.ExitCode, result.Stderr);
 
             var frame = await sse.NextEventAsync(Wait);
-            var latency = exited.Elapsed;
             Assert.AreEqual("round.created", frame.Event);
             Assert.AreEqual(
                 "{\"review\":\"r_1\",\"round\":" + round.ToString(CultureInfo.InvariantCulture) + "}", frame.Data);
-            Assert.IsLessThan(TimeSpan.FromSeconds(1), latency, $"repetition {i}: {latency.TotalMilliseconds} ms");
-            if (latency > worst)
-            {
-                worst = latency;
-            }
         }
-
-        Console.WriteLine("SC-004 worst latency: " + worst.TotalMilliseconds.ToString("F0", CultureInfo.InvariantCulture) + " ms");
     }
 
     [TestMethod]
@@ -199,21 +194,19 @@ public sealed class EventsApiTests
         await ExpectAsync(b, "review.updated", """{"review":"r_1","status":"closed"}""");
     }
 
+    /// <summary>StopAsync ends open event streams instead of waiting for them; only a hang fails (generous timeout).</summary>
     [TestMethod]
-    public async Task StoppingDaemon_EndsStreamWithinOneSecond()
+    public async Task StoppingDaemon_EndsOpenStream_AndDoesNotHang()
     {
         await using var d = await TestDaemon.StartAsync();
         await using var sse = await d.OpenEventsAsync();
 
-        var stopwatch = Stopwatch.StartNew();
         var stop = d.Daemon.StopAsync();
-        var frame = await sse.NextFrameAsync(Wait);
-        var ended = stopwatch.Elapsed;
-        await stop;
+        var frame = await sse.NextFrameAsync(HangTimeout);
 
         Assert.IsNull(frame, "the stream must end, got " + frame);
-        Assert.IsLessThan(TimeSpan.FromSeconds(1), ended, $"{ended.TotalMilliseconds} ms");
-        Assert.IsLessThan(TimeSpan.FromSeconds(1), stopwatch.Elapsed, "StopAsync must not wait for open streams");
+        Assert.AreSame(stop, await Task.WhenAny(stop, Task.Delay(HangTimeout)), "StopAsync hung on an open event stream");
+        await stop;
     }
 
     private static NewThread NewThreadOnA() =>

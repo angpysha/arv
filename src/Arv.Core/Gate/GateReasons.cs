@@ -12,12 +12,12 @@ public static class GateReasons
     public const string NextSubmit = "Run arv submit -m <summary>, then wait for the verdict.";
     public const string NextFixThreads = "Fix the open threads, then run arv submit -m <summary>.";
     public const string NextNewReview = "Run arv submit -m <summary> to start a new review.";
-    public const string NextStageAll = "Stage everything with git add -A so the index matches the approved files, then commit.";
-    public const string NextCommitAll = "Commit all approved changes: git add -A && git commit -m <message>.";
+    public const string NextStageAll = "Stage only approved files (git add -A for all of them, or git add <files> for part), then commit.";
+    public const string NextCommitAll = "Stage the approved files first (git add -A, or git add <files>), then run git commit -m <message>.";
     public const string NextSeparateCommit = "Run git commit as a separate command.";
     public const string NextAddAll = "Use git add -A, then commit.";
     public const string NextPushCurrent = "Push only the current branch: git push [<remote>] [<branch>].";
-    public const string NextCommitApproved = "Commit exactly the approved state, or submit a new round.";
+    public const string NextCommitApproved = "Commit only approved changes, or submit a new round.";
     public const string NextPushFirst = "Push the approved commit first, then create the pull request.";
     public const string NextPrCurrent = "Create the pull request from the current branch.";
     public const string NextPlain = "Run git commit, git push or gh pr create as a plain command.";
@@ -48,7 +48,7 @@ public static class GateReasons
 
     public static GateDecision CommitMismatch(ReviewId review, int round) =>
         GateDecision.Closed(
-            $"the commit would not contain exactly the approved state of review {review.Format()} round {round}.",
+            $"the commit would contain changes that are not in the approved state of review {review.Format()} round {round}.",
             NextStageAll,
             review.Format(),
             round);
@@ -67,7 +67,7 @@ public static class GateReasons
 
     public static GateDecision HeadMismatch(ReviewId review, int round) =>
         GateDecision.Closed(
-            $"HEAD does not match the approved state of review {review.Format()} round {round}.",
+            $"HEAD contains changes that are not in the approved state of review {review.Format()} round {round}.",
             NextCommitApproved,
             review.Format(),
             round);

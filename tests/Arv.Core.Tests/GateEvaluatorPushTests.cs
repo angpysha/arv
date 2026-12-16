@@ -117,12 +117,42 @@ public sealed class GateEvaluatorPushTests
     }
 
     [TestMethod]
-    public void Push_ApprovedButNotCommitted_IsHeadMismatch()
+    public void Push_ApprovedButNotCommitted_IsOpen()
     {
+        // HEAD is still the base: it carries nothing unapproved.
         using var repo = new GateRepo();
         GateTestKit.SubmitAndApprove(repo);
 
-        var decision = GateEvaluator.Evaluate(repo.Repo, repo.Git, GateTestKit.Push(repo));
+        GateTestKit.AssertOpen(GateEvaluator.Evaluate(repo.Repo, repo.Git, GateTestKit.Push(repo)), repo);
+    }
+
+    [TestMethod]
+    public void Push_AfterPartialCommit_IsOpen() // partial approval
+    {
+        using var repo = new GateRepo();
+        repo.Temp.WriteFile("a.txt", "a\n");
+        repo.Temp.WriteFile("b.txt", "b\n");
+        repo.Submit();
+        repo.Approve();
+        repo.Temp.RunGit("add", "a.txt");
+        repo.Temp.RunGit("commit", "--quiet", "-m", "part one");
+
+        GateTestKit.AssertOpen(GateEvaluator.Evaluate(repo.Repo, repo.Git, GateTestKit.Push(repo, "origin", "HEAD")), repo);
+    }
+
+    [TestMethod]
+    public void Push_PartialCommitWithUnapprovedContent_IsHeadMismatch()
+    {
+        using var repo = new GateRepo();
+        repo.Temp.WriteFile("a.txt", "a\n");
+        repo.Temp.WriteFile("b.txt", "b\n");
+        repo.Submit();
+        repo.Approve();
+        repo.Temp.WriteFile("a.txt", "EVIL\n");
+        repo.Temp.RunGit("add", "a.txt");
+        repo.Temp.RunGit("commit", "--quiet", "-m", "not what was approved");
+
+        var decision = GateEvaluator.Evaluate(repo.Repo, repo.Git, GateTestKit.Push(repo, "origin", "HEAD"));
 
         GateTestKit.AssertSame(GateReasons.HeadMismatch(repo.Last!.Review, 1), decision);
     }
@@ -218,7 +248,9 @@ public sealed class GateEvaluatorPushTests
     public void PullRequest_HeadDiffersFromApproval_IsHeadMismatch()
     {
         using var repo = new GateRepo();
-        GateTestKit.SubmitAndApprove(repo);
+        GateTestKit.ApproveAndCommit(repo);
+        repo.Temp.WriteFile("b.txt", "not reviewed\n");
+        repo.Temp.Commit("extra");
         GateTestKit.AddBareOrigin(repo);
         repo.Temp.RunGit("push", "--quiet", "-u", "origin", "feature");
 

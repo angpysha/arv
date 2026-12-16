@@ -11,7 +11,8 @@ namespace Arv.Core.Gate;
 /// <param name="Status">Status of the review.</param>
 /// <param name="Verdict">Verdict of the latest round.</param>
 /// <param name="Branch">Branch the review belongs to.</param>
-public sealed record ApprovedState(ReviewId Review, int Round, string Tree, ReviewStatus Status, Verdict Verdict, string Branch);
+/// <param name="BaseSha">Base commit of the latest round (merge base with the target branch).</param>
+public sealed record ApprovedState(ReviewId Review, int Round, string Tree, ReviewStatus Status, Verdict Verdict, string Branch, string BaseSha);
 
 /// <summary>
 /// Reads the branch's review without creating anything (plan «Ключові рішення» 4): without
@@ -48,6 +49,6 @@ public static class ApprovalLookup
         }
 
         var round = state.Rounds[^1];
-        return new ApprovedState(state.Review.Id, round.Number, round.TreeHash, state.Review.Status, round.Verdict, state.Review.Branch);
+        return new ApprovedState(state.Review.Id, round.Number, round.TreeHash, state.Review.Status, round.Verdict, state.Review.Branch, round.BaseSha);
     }
 }

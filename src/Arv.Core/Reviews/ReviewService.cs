@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Arv.Core.Diffs;
 using Arv.Core.Repo;
 using Arv.Core.Snapshots;
@@ -137,6 +138,88 @@ public sealed class ReviewService
         EnsureObjectsAvailable(id, rounds[0].Number, rounds[0].TreeHash);
         EnsureObjectsAvailable(id, rounds[1].Number, rounds[1].TreeHash);
         return DiffEngine.Compute(repo, git, rounds[0].TreeHash, rounds[1].TreeHash);
+    }
+
+    /// <summary>
+    /// Text of one file in the snapshot of round <paramref name="round"/> (markdown preview in the UI).
+    /// <paramref name="path"/> is repository-relative with <c>/</c>, as in the diff model.
+    /// </summary>
+    /// <exception cref="ReviewException">
+    /// NotFound: no such review, round or file in the snapshot, or the snapshot is gone. Invalid: a bad
+    /// path, a binary file, or a file over <see cref="DiffLimits.MaxPatchBytes"/>.
+    /// </exception>
+    public string GetRoundFile(ReviewId id, int round, string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (!IsSnapshotPath(path))
+        {
+            throw new ReviewException(ReviewErrorKind.Invalid, $"invalid file path '{path}'");
+        }
+
+        var r = LoadRounds(id, round)[0];
+        EnsureObjectsAvailable(id, r.Number, r.TreeHash);
+        var spec = r.TreeHash + ":" + path;
+
+        var type = git.Run(repo.Root, "cat-file", "-t", spec);
+        if (!type.Success || type.Stdout.Trim() != "blob")
+        {
+            throw new ReviewException(
+                ReviewErrorKind.NotFound,
+                $"no file '{path}' in {id.Format()} round {round.ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        var size = git.Run(repo.Root, "cat-file", "-s", spec);
+        if (!size.Success || !long.TryParse(size.Stdout.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var bytes))
+        {
+            throw TempIndex.Failure("cannot read the snapshot file", size.Stderr);
+        }
+
+        if (bytes > DiffLimits.MaxPatchBytes)
+        {
+            throw new ReviewException(ReviewErrorKind.Invalid, $"file '{path}' is too large to show");
+        }
+
+        var blob = git.RunRaw(repo.Root, null, "cat-file", "blob", spec);
+        if (!blob.Success)
+        {
+            throw TempIndex.Failure("cannot read the snapshot file", blob.Stderr);
+        }
+
+        if (Array.IndexOf(blob.Stdout, (byte)0) >= 0)
+        {
+            throw new ReviewException(ReviewErrorKind.Invalid, $"file '{path}' is binary");
+        }
+
+        // Raw bytes, so CRLF is kept; a UTF-8 BOM is dropped.
+        return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false)
+            .GetString(blob.Stdout)
+            .TrimStart('﻿');
+    }
+
+    /// <summary>A relative path of the snapshot tree: '/'-separated, no empty, '.' or '..' segments, not in .arv/.</summary>
+    private static bool IsSnapshotPath(string path)
+    {
+        if (path.Length == 0 || path.Contains('\\', StringComparison.Ordinal) || path.Contains(':', StringComparison.Ordinal)
+            || path.Contains('\0', StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var segments = path.Split('/');
+        if (string.Equals(segments[0], ".arv", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        foreach (var segment in segments)
+        {
+            if (segment.Length == 0 || segment is "." or "..")
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // ---- threads and comments (FR-026…FR-029) ----------------------------------------------

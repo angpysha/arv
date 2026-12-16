@@ -25,6 +25,24 @@ internal static class ApiRequests
             : throw ApiErrors.InvalidId($"invalid round number '{value}'; expected an integer of at least 1.");
 
     /// <summary>A required query parameter that is a single integer ≥ 1.</summary>
+    /// <summary>A query parameter given exactly once, non-empty; otherwise 400 <c>invalid_request</c>.</summary>
+    public static string RequiredQuery(HttpContext ctx, string name)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var values = ctx.Request.Query[name];
+        if (values.Count == 0 || string.IsNullOrEmpty(values[0]))
+        {
+            throw ApiErrors.InvalidRequest($"query parameter '{name}' is required.");
+        }
+
+        if (values.Count > 1)
+        {
+            throw ApiErrors.InvalidRequest($"query parameter '{name}' is given more than once.");
+        }
+
+        return values[0]!;
+    }
+
     public static int RequiredRoundQuery(HttpContext ctx, string name)
     {
         ArgumentNullException.ThrowIfNull(ctx);

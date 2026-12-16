@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type CSSProperties } from 'react'
 import { addComment, ApiError, createThread, getRoundDiff, patchThread, setVerdict } from '../api/client'
 import type { Side, ThreadStatus, ThreadType, Verdict } from '../api/types'
 import type { View } from '../lib/route'
@@ -14,7 +14,7 @@ import { FileList } from './FileList'
 import { Layout } from './Layout'
 import { NewRoundNotice } from './NewRoundNotice'
 import { OutsideThreads } from './OutsideThreads'
-import { ReviewHeader } from './ReviewHeader'
+import { COMPACT_BAR_HEIGHT, ReviewHeader } from './ReviewHeader'
 import { RoundSwitcher } from './RoundSwitcher'
 import { ThreadSummary } from './ThreadSummary'
 import { InlineError, Spinner, EmptyState } from './kit'
@@ -38,6 +38,8 @@ export function ReviewPage({ id, view }: { id: string; view: View }) {
   const [filter, setFilter] = useState<ThreadFilter>('open')
   const [notice, setNotice] = useState<number | null>(null)
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  // While the compact header bar is shown, sticky file headers and the file list sit below it.
+  const [compactBar, setCompactBar] = useState(false)
 
   const rounds = state.data?.rounds ?? []
   const last = rounds.length > 0 ? rounds[rounds.length - 1] : null
@@ -139,106 +141,116 @@ export function ReviewPage({ id, view }: { id: string; view: View }) {
   }
 
   const files = diff.data?.files ?? []
+  const stickyTop = { '--sticky-top': compactBar ? `calc(3rem + ${COMPACT_BAR_HEIGHT})` : '3rem' } as CSSProperties
 
   return (
     <Layout crumbs={crumbs}>
-      <ReviewHeader state={state.data} shownRound={view.mode === 'round' ? shownRoundNumber : null} readOnly={readOnly} onVerdict={onVerdict} />
+      <div style={stickyTop}>
+        <ReviewHeader
+          state={state.data}
+          shownRound={view.mode === 'round' ? shownRoundNumber : null}
+          readOnly={readOnly}
+          onVerdict={onVerdict}
+          onCompactChange={setCompactBar}
+        />
 
-      {state.error && <div className="mt-3"><InlineError message={state.error.message} onRetry={() => void state.refetch()} /></div>}
+        {state.error && <div className="mt-3"><InlineError message={state.error.message} onRetry={() => void state.refetch()} /></div>}
 
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <RoundSwitcher rounds={rounds} view={view} shownRound={shownRoundNumber ?? last.number} onChange={(v) => navigate({ kind: 'review', id, view: v })} />
-        <div className="ml-auto">
-          <ThreadSummary threads={threads} filter={filter} onFilter={setFilter} />
-        </div>
-      </div>
-
-      {!viewValid ? (
-        <div className="mt-6">
-          <EmptyState icon={<IconLayers size={28} />} title="Round not found">
-            This review has rounds 1–{last.number}. Pick one above.
-          </EmptyState>
-        </div>
-      ) : (
-        <div className="mt-5 grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
-          <aside className="lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:self-start lg:overflow-y-auto">
-            <FileList files={files} threads={threads} loading={diff.loading && !diff.data} />
-          </aside>
-
-          <div className="min-w-0 space-y-4">
-            {placement && placement.outside.length > 0 && (
-              <OutsideThreads id={id} threads={placement.outside} view={view} shownRound={shownRoundNumber ?? last.number} readOnly={readOnly} actions={actions} />
-            )}
-
-            {diff.error && !diff.data && (
-              <InlineError
-                message={diff.error.code === 'not_found' ? `The diff is not available: ${diff.error.message} Threads and comments are still shown above.` : diff.error.message}
-                onRetry={() => void diff.refetch()}
-              />
-            )}
-
-            {diff.loading && !diff.data && (
-              <div className="space-y-3">
-                {[0, 1].map((i) => <div key={i} className="h-40 animate-pulse rounded-xl bg-zinc-200/60 dark:bg-zinc-800/60" />)}
-              </div>
-            )}
-
-            {diff.data && files.length === 0 && (
-              <EmptyState icon={<IconLayers size={28} />} title={view.mode === 'interdiff' ? 'No changes between these rounds' : 'No changes in this round'}>
-                {view.mode === 'interdiff'
-                  ? `Round ${view.to} has the same files as round ${view.from}.`
-                  : 'The snapshot is identical to the base of the target branch.'}
-              </EmptyState>
-            )}
-
-            {diff.data && placement &&
-              files.map((file) => {
-                const base = canComment(file)
-                const commentable: Commentable = !base.ok
-                  ? { ok: false, reason: commentBlockMessage(base.reason) }
-                  : readOnly
-                    ? { ok: false, reason: 'The review is closed.' }
-                    : view.mode === 'interdiff' && toPaths.data && !toPaths.data.has(file.path)
-                      ? { ok: false, reason: `This file is not in round ${view.to}'s diff from the base, so it cannot be commented here. Open round ${view.to} to comment on it.` }
-                      : { ok: true }
-                return (
-                  <FileDiff
-                    key={file.path}
-                    file={file}
-                    placed={placement.byFile.get(file.path) ?? new Map()}
-                    view={view}
-                    shownRound={shownRoundNumber ?? last.number}
-                    commentable={commentable}
-                    readOnly={readOnly}
-                    collapsed={collapsed[file.path]}
-                    onToggle={(c) => setCollapsed((m) => ({ ...m, [file.path]: c }))}
-                    onCreateThread={onCreateThread}
-                    actions={actions}
-                  />
-                )
-              })}
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <RoundSwitcher rounds={rounds} view={view} shownRound={shownRoundNumber ?? last.number} onChange={(v) => navigate({ kind: 'review', id, view: v })} />
+          <div className="ml-auto">
+            <ThreadSummary threads={threads} filter={filter} onFilter={setFilter} />
           </div>
         </div>
-      )}
 
-      {notice !== null && notice > (shownRoundNumber ?? 0) && (
-        <NewRoundNotice
-          round={notice}
-          onView={() => {
-            setNotice(null)
-            navigate({ kind: 'review', id, view: { mode: 'round', n: notice } })
-          }}
-          onInterdiff={
-            notice > 1
-              ? () => {
-                  setNotice(null)
-                  navigate({ kind: 'review', id, view: { mode: 'interdiff', from: notice - 1, to: notice } })
-                }
-              : undefined
-          }
-          onDismiss={() => setNotice(null)}
-        />
-      )}
+        {!viewValid ? (
+          <div className="mt-6">
+            <EmptyState icon={<IconLayers size={28} />} title="Round not found">
+              This review has rounds 1–{last.number}. Pick one above.
+            </EmptyState>
+          </div>
+        ) : (
+          <div className="mt-5 grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+            <aside className="lg:sticky lg:top-[calc(var(--sticky-top)+1rem)] lg:max-h-[calc(100vh-var(--sticky-top)-2rem)] lg:self-start lg:overflow-y-auto">
+              <FileList files={files} threads={threads} loading={diff.loading && !diff.data} />
+            </aside>
+
+            <div className="min-w-0 space-y-4">
+              {placement && placement.outside.length > 0 && (
+                <OutsideThreads id={id} threads={placement.outside} view={view} shownRound={shownRoundNumber ?? last.number} readOnly={readOnly} actions={actions} />
+              )}
+
+              {diff.error && !diff.data && (
+                <InlineError
+                  message={diff.error.code === 'not_found' ? `The diff is not available: ${diff.error.message} Threads and comments are still shown above.` : diff.error.message}
+                  onRetry={() => void diff.refetch()}
+                />
+              )}
+
+              {diff.loading && !diff.data && (
+                <div className="space-y-3">
+                  {[0, 1].map((i) => <div key={i} className="h-40 animate-pulse rounded-xl bg-zinc-200/60 dark:bg-zinc-800/60" />)}
+                </div>
+              )}
+
+              {diff.data && files.length === 0 && (
+                <EmptyState icon={<IconLayers size={28} />} title={view.mode === 'interdiff' ? 'No changes between these rounds' : 'No changes in this round'}>
+                  {view.mode === 'interdiff'
+                    ? `Round ${view.to} has the same files as round ${view.from}.`
+                    : 'The snapshot is identical to the base of the target branch.'}
+                </EmptyState>
+              )}
+
+              {diff.data && placement &&
+                files.map((file) => {
+                  const base = canComment(file)
+                  const commentable: Commentable = !base.ok
+                    ? { ok: false, reason: commentBlockMessage(base.reason) }
+                    : readOnly
+                      ? { ok: false, reason: 'The review is closed.' }
+                      : view.mode === 'interdiff' && toPaths.data && !toPaths.data.has(file.path)
+                        ? { ok: false, reason: `This file is not in round ${view.to}'s diff from the base, so it cannot be commented here. Open round ${view.to} to comment on it.` }
+                        : { ok: true }
+                  return (
+                    <FileDiff
+                      key={file.path}
+                      review={id}
+                      file={file}
+                      placed={placement.byFile.get(file.path) ?? new Map()}
+                      view={view}
+                      shownRound={shownRoundNumber ?? last.number}
+                      commentable={commentable}
+                      readOnly={readOnly}
+                      collapsed={collapsed[file.path]}
+                      onToggle={(c) => setCollapsed((m) => ({ ...m, [file.path]: c }))}
+                      onCreateThread={onCreateThread}
+                      actions={actions}
+                    />
+                  )
+                })}
+            </div>
+          </div>
+        )}
+
+        {notice !== null && notice > (shownRoundNumber ?? 0) && (
+          <NewRoundNotice
+            round={notice}
+            onView={() => {
+              setNotice(null)
+              navigate({ kind: 'review', id, view: { mode: 'round', n: notice } })
+            }}
+            onInterdiff={
+              notice > 1
+                ? () => {
+                    setNotice(null)
+                    navigate({ kind: 'review', id, view: { mode: 'interdiff', from: notice - 1, to: notice } })
+                  }
+                : undefined
+            }
+            onDismiss={() => setNotice(null)}
+          />
+        )}
+      </div>
     </Layout>
   )
 }

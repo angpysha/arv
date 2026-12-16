@@ -114,6 +114,50 @@ public static class TreeNormalizer
         return WithoutArv(repo, git, tree);
     }
 
+    /// <summary>
+    /// Whether <paramref name="tree"/> brings only approved changes on top of <paramref name="from"/>
+    /// (partial approval, owner decision 2026-12-14): every path where <paramref name="tree"/> differs from
+    /// <paramref name="from"/> has exactly its content (or absence) in <paramref name="approved"/>.
+    /// Paths left as in <paramref name="from"/> are allowed to differ from the approved tree, so a commit
+    /// or push may carry a subset of the approved files. Equal to <paramref name="approved"/> is the full set.
+    /// </summary>
+    /// <remarks>All three must be tree hashes without <c>.arv/</c> (<see cref="WithoutArv"/>).</remarks>
+    /// <exception cref="ArvException">git cannot compare the trees.</exception>
+    public static bool HasOnlyApprovedChanges(RepoInfo repo, Git git, string tree, string from, string approved)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        ArgumentNullException.ThrowIfNull(git);
+        ArgumentException.ThrowIfNullOrEmpty(tree);
+        ArgumentException.ThrowIfNullOrEmpty(from);
+        ArgumentException.ThrowIfNullOrEmpty(approved);
+
+        if (string.Equals(tree, approved, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var changed = ChangedPaths(repo, git, from, tree);
+        if (changed.Count == 0)
+        {
+            return true;
+        }
+
+        var unapproved = ChangedPaths(repo, git, tree, approved);
+        return !changed.Overlaps(unapproved);
+    }
+
+    /// <summary>Paths (recursive, no rename detection) whose entries differ between two trees.</summary>
+    private static HashSet<string> ChangedPaths(RepoInfo repo, Git git, string a, string b)
+    {
+        var diff = git.Run(repo.Root, "diff-tree", "-r", "-z", "--name-only", "--no-renames", a, b);
+        if (!diff.Success)
+        {
+            throw new ArvException($"cannot compare trees '{a}' and '{b}': {diff.Stderr.Trim()}");
+        }
+
+        return new HashSet<string>(diff.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+    }
+
     private static string WriteTree(RepoInfo repo, Git git, GitRunOptions options, string what)
     {
         var written = git.Run(repo.Root, options, "write-tree");

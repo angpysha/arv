@@ -8,7 +8,7 @@ using Arv.Core.Reviews;
 using Arv.TestSupport;
 using Microsoft.Extensions.FileProviders;
 
-namespace Arv.Cli.Tests.Daemon;
+namespace Arv.Performance.Tests;
 
 /// <summary>
 /// Performance budgets (T022): review state with 20 threads and a 50-file round diff answer in
@@ -17,6 +17,10 @@ namespace Arv.Cli.Tests.Daemon;
 [TestClass]
 public sealed class DaemonPerformanceTests
 {
+    /// <summary>Performance tests run only with ARV_PERF_TEST=1.</summary>
+    [TestInitialize]
+    public void RequirePerfTest() => PerfGate.Require();
+
     private const int Samples = 5;
     private static readonly TimeSpan ApiBudget = TimeSpan.FromMilliseconds(300);
     private static readonly TimeSpan StartBudget = TimeSpan.FromSeconds(1);

@@ -138,8 +138,9 @@ src/Arv.Cli/
     │   ├── ApiRequests.cs           # читання тіла, суворий розбір, id з шляху
     │   ├── ApiRouter.cs             # власна таблиця маршрутів /api: 404 no_route, 405 + Allow (R-HOST-5)
     │   ├── RequestGuards.cs         # Host, Origin, Content-Type
-    │   ├── ReviewReadEndpoints.cs   # GET-маршрути §4.4
-    │   └── ReviewWriteEndpoints.cs  # POST/PATCH-маршрути §4.4
+    │   ├── ReviewReadEndpoints.cs   # реєстрація GET-маршрутів §4.4
+    │   ├── ReviewWriteEndpoints.cs  # реєстрація POST/PATCH-маршрутів §4.4
+    │   └── Endpoints/               # по файлу на маршрут: static class з Map і HandleAsync (рефакторинг 2026-12-04)
     ├── Events/
     │   ├── EventHub.cs              # цикл опитування StoreChangeFeed, підписники, ping
     │   └── EventStream.cs           # GET /api/events, формат кадрів
