@@ -115,6 +115,9 @@ public sealed class ArvStore : IDisposable
   `Arv.Core.Storage.Migrations.<файл>`); `Migrator` — `internal`, коду міняти не треба. У скрипті не
   писати `BEGIN`/`COMMIT` і `PRAGMA user_version` — це робить мігратор. Номери не повторюються;
   паралельні спеки, яким потрібна міграція, узгоджують номер з адвайзором.
+- (007) Міграція `0003_lessons.sql` (схема v3) додає таблицю `lesson_proposal` (пропозиції уроків
+  позначених тредів). Старіший бінарник (v2) базу v3 не відкриває: після злиття 007 глобальний `arv`
+  перезбирається до першого запуску в будь-якому worktree (007 research R-SCHEMA-1).
 - Скрипти міграцій виконуються через `ExecuteReader` + `NextResult` (R-SQL-3).
 - Час записується через `UtcTimestamp.Now()` → `2026-11-15T20:52:03.123Z` (FR-018a).
 
@@ -188,3 +191,26 @@ Func<string,string?>? environment)` і `InitCommand(Func<string,string?>? enviro
   передає типовий токен, вивід і коди не змінилися.
 - Тести: `tests/Arv.Cli.Tests/TestSupport/IMcpClient.cs` (`IMcpClient`, `IMcpHost`), `McpClient` +
   `InProcessMcp` (сервер у процесі над `Pipe`), `McpProcess` (apphost).
+
+## 9. Уроки (`Arv.Core.Lessons`, 007)
+
+Нова тека `src/Arv.Core/Lessons/`. Деталі — [007 data-model](../../007-lessons/data-model.md),
+[contracts/cli.md](../../007-lessons/contracts/cli.md), [rest-api.md](../../007-lessons/contracts/rest-api.md),
+[lesson-file.md](../../007-lessons/contracts/lesson-file.md).
+
+- `LessonService(RepoInfo, ArvStore, TimeProvider?)`: `Propose`, `ProposeRepeat`, `Approve` (з необов'язковою
+  правкою назви й тексту), `Reject`, `AuthorAndApprove` / `AuthorRepeatAndApprove` (US5), `Requests`
+  (треди, що чекають пропозиції), `Current` (поточна пропозиція кожного треда). Кожен запис — одна
+  транзакція `BEGIN IMMEDIATE`; файл уроку пишеться всередині неї до `COMMIT` (R-ATOMIC-1).
+- `LessonDirectory` (`.arv/lessons/`, атомарний запис, `List()` без бази), `LessonFile` (розбір і рендер
+  файлу), `LessonId`, `LessonText` (обмеження вводу), записи `LessonProposal`, `Lesson`,
+  `LessonOccurrence`, `LessonCatalog`, `LessonRequest`. `LessonRepository` — `internal`.
+- `ReviewService.SetLesson(thread, false)` у тій самій транзакції переводить `pending` пропозицію в
+  `withdrawn`.
+- `StoreChangeKind.LessonUpdated` (останнім в enum) і останній параметр `StoreChange.LessonStatus`; демон
+  перетворює їх на подію SSE `lesson.updated`.
+- CLI: `LessonCommand` (`arv lesson propose|list`) — рядок у `CommandRegistry`; `show`/`wait` отримали
+  поле `lessons`, лише коли є треди, що чекають пропозиції (інакше вивід побайтово як до 007). REST:
+  `POST /api/threads/{t}/lesson[/approve|/reject]`, `GET /api/lessons`, ключ `lesson` у `Thread`.
+- MCP (010) інструментів для уроків поки не має (у tasks.md 007 їх немає): новий інструмент додається за
+  правилом розділу 8 (`McpTools.All` + `McpTools.Prepare`) поверх тих самих argv `arv lesson …`.

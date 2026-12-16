@@ -89,9 +89,9 @@ description: "Task list for 007-lessons"
 
 ## Phase 7: Polish
 
-- [ ] T026 `tests/Arv.Cli.Tests/LessonsDoneCriteriaTests.cs` (SC-001) на apphost: повний сценарій quickstart через процеси `arv` і REST тестового демона; файл з `count: 2`, два походження, `arv lesson list` → `count` 2
-- [ ] T027 Оновити `specs/001-foundation/contracts/extension-points.md` (§4 міграція 0003; §8 «Уроки (007)» — `Arv.Core.Lessons`, `LessonService`, `StoreChangeKind.LessonUpdated`) і `specs/007-lessons/quickstart.md` «Фактичні результати» з фактичним виводом AOT-бінарника (osx-arm64)
-- [ ] T028 Фінальна перевірка: `dotnet test` (з web), `cd web && npm test`, `ARV_PUBLISH_TEST=1 dotnet test` — 0 IL/AOT-попереджень; цифри в quickstart; нотатка в спільній теці сесій (номер міграції 0003, рядок `CommandRegistry`, перезбірка глобального `arv` після злиття)
+- [X] T026 `tests/Arv.Cli.Tests/LessonsDoneCriteriaTests.cs` (SC-001) на apphost: повний сценарій quickstart через процеси `arv` і REST тестового демона; файл з `count: 2`, два походження, `arv lesson list` → `count` 2
+- [X] T027 Оновити `specs/001-foundation/contracts/extension-points.md` (§4 міграція 0003; §8 «Уроки (007)» — `Arv.Core.Lessons`, `LessonService`, `StoreChangeKind.LessonUpdated`) і `specs/007-lessons/quickstart.md` «Фактичні результати» з фактичним виводом AOT-бінарника (osx-arm64)
+- [X] T028 Фінальна перевірка: `dotnet test` (з web), `cd web && npm test`, `ARV_PUBLISH_TEST=1 dotnet test` — 0 IL/AOT-попереджень; цифри в quickstart; нотатка в спільній теці сесій (номер міграції 0003, рядок `CommandRegistry`, перезбірка глобального `arv` після злиття)
 
 **Checkpoint**: `arv submit -m "007 phase 7: done criteria, quickstart"`, апрув, коміт.
 
