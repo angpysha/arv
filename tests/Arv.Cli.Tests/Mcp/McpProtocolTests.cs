@@ -452,12 +452,12 @@ public sealed class McpProtocolTests
     }
 
     [TestMethod]
-    public void Registry_ListsMcpBetweenInitAndReply()
+    public void Registry_ListsMcpInAlphabeticalOrder()
     {
         var names = CommandRegistry.All.Select(c => c.Name).ToList();
 
-        Assert.AreEqual(names.IndexOf("init") + 1, names.IndexOf("mcp"));
-        Assert.AreEqual(names.IndexOf("mcp") + 1, names.IndexOf("reply"));
+        CollectionAssert.Contains(names, "mcp");
+        CollectionAssert.AreEqual(names.Order(StringComparer.Ordinal).ToList(), names);
     }
 
     private static (int Code, string Stdout, string Stderr, bool Opened) RunCommand(string[] args)

@@ -42,9 +42,9 @@ public sealed class StoreConcurrencyTests
 
         var versions = await Task.WhenAll(tasks);
 
-        CollectionAssert.AreEqual(Enumerable.Repeat(2, Parallelism).ToArray(), versions);
+        CollectionAssert.AreEqual(Enumerable.Repeat(3, Parallelism).ToArray(), versions);
         var db = repo.PathOf(".arv/arv.db");
-        Assert.AreEqual(2L, Sql.UserVersion(db));
+        Assert.AreEqual(3L, Sql.UserVersion(db));
         using var connection = Sql.OpenRaw(db);
         foreach (var table in new[] { "review", "round", "thread", "comment", "meta" })
         {

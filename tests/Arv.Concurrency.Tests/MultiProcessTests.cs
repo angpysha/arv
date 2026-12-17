@@ -57,9 +57,9 @@ public sealed class MultiProcessTests
         // The processes, not the verification below, must have created the database.
         Assert.IsTrue(File.Exists(repo.PathOf(".arv/arv.db")));
         using var opened = new OpenedService(repo);
-        Assert.AreEqual(2, opened.Store.SchemaVersion);
+        Assert.AreEqual(3, opened.Store.SchemaVersion);
         using var connection = opened.Store.OpenConnection();
-        Assert.AreEqual(2L, Scalar(connection, "PRAGMA user_version"));
+        Assert.AreEqual(3L, Scalar(connection, "PRAGMA user_version"));
         foreach (var table in new[] { "review", "round", "thread", "comment", "meta" })
         {
             Assert.AreEqual(1L, Scalar(connection, $"SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = '{table}'"), table);

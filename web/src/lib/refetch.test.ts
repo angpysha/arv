@@ -6,7 +6,7 @@ import type { RefetchPlan } from './refetch'
 const list: Route = { kind: 'list' }
 const review = (id: string, n: number | null = null): Route => ({ kind: 'review', id, view: { mode: 'round', n } })
 const inter: Route = { kind: 'review', id: 'r_1', view: { mode: 'interdiff', from: 1, to: 2 } }
-const nothing = { list: false, state: false, diff: false }
+const nothing = { list: false, state: false, lessons: false, diff: false }
 
 const events = [
   { type: 'round.created', data: { review: 'r_1', round: 3 } },
@@ -14,16 +14,32 @@ const events = [
   { type: 'verdict.changed', data: { review: 'r_1', round: 2, verdict: 'approved' } },
   { type: 'thread.updated', data: { review: 'r_1', thread: 't3', status: 'resolved', is_lesson: false } },
   { type: 'review.updated', data: { review: 'r_1', status: 'approved' } },
+  { type: 'lesson.updated', data: { review: 'r_1', thread: 't3', status: 'pending' } },
 ]
+const lessonsPage: Route = { kind: 'lessons' }
 
 describe('planRefetch', () => {
   it.each(events)('list refetches on $type', (e) => {
     expect(planRefetch(e, list)).toEqual({ ...nothing, list: true })
   })
 
-  it.each(events.slice(1))('review refetches state on its own $type, never the diff', (e) => {
+  it.each(events.slice(1, -1))('review refetches state on its own $type, never the diff', (e) => {
     expect(planRefetch(e, review('r_1', 2))).toEqual({ ...nothing, state: true })
     expect(planRefetch(e, inter)).toEqual({ ...nothing, state: true })
+  })
+
+  it('review refetches state and lessons on its own lesson.updated (repeat counts)', () => {
+    expect(planRefetch(events[5], review('r_1', 2))).toEqual({ ...nothing, state: true, lessons: true })
+  })
+
+  it.each(events)('the lessons page refetches lessons on $type of any review', (e) => {
+    expect(planRefetch(e, lessonsPage)).toEqual({ ...nothing, lessons: true })
+    expect(planRefetch({ ...e, data: { ...e.data, review: 'r_9' } }, lessonsPage)).toEqual({ ...nothing, lessons: true })
+  })
+
+  it('the lessons page ignores unknown types and malformed data', () => {
+    expect(planRefetch({ type: 'lesson.moved', data: { review: 'r_1' } }, lessonsPage)).toEqual(nothing)
+    expect(planRefetch({ type: 'lesson.updated', data: null }, lessonsPage)).toEqual(nothing)
   })
 
   it.each(events)('review ignores other reviews ($type)', (e) => {
@@ -57,8 +73,9 @@ describe('mergePlans', () => {
   it('ORs flags and keeps the newest notice', () => {
     const a: RefetchPlan = { ...nothing, state: true, notice: { review: 'r_1', round: 2 } }
     const b: RefetchPlan = { ...nothing, list: true, notice: { review: 'r_1', round: 3 } }
-    expect(mergePlans(a, b)).toEqual({ list: true, state: true, diff: false, notice: { review: 'r_1', round: 3 } })
+    expect(mergePlans(a, b)).toEqual({ list: true, state: true, lessons: false, diff: false, notice: { review: 'r_1', round: 3 } })
     expect(mergePlans(b, a).notice).toEqual({ review: 'r_1', round: 3 })
+    expect(mergePlans(nothing, { ...nothing, lessons: true })).toEqual({ ...nothing, lessons: true })
     expect(mergePlans(a, nothing).notice).toEqual({ review: 'r_1', round: 2 })
     expect(mergePlans(nothing, nothing)).toEqual(nothing)
   })

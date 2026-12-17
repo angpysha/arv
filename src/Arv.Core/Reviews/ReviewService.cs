@@ -363,12 +363,20 @@ public sealed class ReviewService
             return true;
         });
 
-    /// <summary>Turns the lesson mark of a thread on or off (FR-029).</summary>
+    /// <summary>
+    /// Turns the lesson mark of a thread on or off (FR-029). Turning it off withdraws the thread's
+    /// <c>pending</c> lesson proposal in the same transaction (007 FR-014); approved lessons stay.
+    /// </summary>
     /// <exception cref="ReviewException">NotFound: no such thread. Conflict: its review is closed.</exception>
     public void SetLesson(ThreadId thread, bool isLesson) =>
         InThreadTransaction(thread, (connection, _) =>
         {
             ReviewRepository.UpdateThreadLesson(connection, thread, isLesson);
+            if (!isLesson)
+            {
+                Lessons.LessonRepository.WithdrawPending(connection, thread, UtcTimestamp.Format(time.GetUtcNow()));
+            }
+
             return true;
         });
 

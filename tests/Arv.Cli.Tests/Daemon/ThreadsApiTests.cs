@@ -13,7 +13,7 @@ public sealed class ThreadsApiTests
         """{"round":1,"file":"a.txt","side":"new","line_start":1,"line_end":2,"type":"blocking","body":"Fix this."}""";
 
     private static readonly string[] ThreadKeys =
-        ["id", "review", "round", "file", "side", "line_start", "line_end", "type", "status", "is_lesson", "comments"];
+        ["id", "review", "round", "file", "side", "line_start", "line_end", "type", "status", "is_lesson", "lesson", "comments"];
 
     private static readonly string[] CommentKeys = ["id", "thread", "round", "author", "body", "created_at"];
 

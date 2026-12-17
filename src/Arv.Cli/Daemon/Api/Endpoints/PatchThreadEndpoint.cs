@@ -78,7 +78,7 @@ internal static class PatchThreadEndpoint
             service.SetLesson(threadId, l);
         }
 
-        await ApiErrors.WriteJsonAsync(ctx, StatusCodes.Status200OK, ApiMapper.ToDto(service.GetThread(threadId)), ApiJsonContext.Default.ThreadDto)
+        await ApiErrors.WriteJsonAsync(ctx, StatusCodes.Status200OK, ApiMapper.ToThreadDto(service.GetThread(threadId), options), ApiJsonContext.Default.ThreadDto)
             .ConfigureAwait(false);
     }
 }

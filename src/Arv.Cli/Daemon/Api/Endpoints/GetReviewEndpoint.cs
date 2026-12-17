@@ -14,6 +14,7 @@ internal static class GetReviewEndpoint
     {
         var id = ApiRequests.ReviewIdFrom(args[0]);
         var state = options.CreateService().Get(id);
-        return ApiErrors.WriteJsonAsync(ctx, StatusCodes.Status200OK, ApiMapper.ToDto(state), ApiJsonContext.Default.ReviewStateDto);
+        var lessons = options.CreateLessons().Current(state.Review.Id);
+        return ApiErrors.WriteJsonAsync(ctx, StatusCodes.Status200OK, ApiMapper.ToDto(state, lessons), ApiJsonContext.Default.ReviewStateDto);
     }
 }

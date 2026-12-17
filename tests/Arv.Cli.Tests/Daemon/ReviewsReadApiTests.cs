@@ -15,7 +15,7 @@ public sealed class ReviewsReadApiTests
         ["number", "base_sha", "head_sha", "tree_hash", "summary", "verdict", "verdict_note", "created_at"];
 
     private static readonly string[] ThreadKeys =
-        ["id", "review", "round", "file", "side", "line_start", "line_end", "type", "status", "is_lesson", "comments"];
+        ["id", "review", "round", "file", "side", "line_start", "line_end", "type", "status", "is_lesson", "lesson", "comments"];
 
     private static readonly string[] CommentKeys = ["id", "thread", "round", "author", "body", "created_at"];
 

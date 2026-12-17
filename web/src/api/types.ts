@@ -61,9 +61,69 @@ export interface Thread {
   type: ThreadType
   status: ThreadStatus
   is_lesson: boolean
+  /** Current lesson proposal (`pending`, else `approved`, else the newest); `null` when there are none (007). */
+  lesson: LessonProposal | null
   /** Ordered by id; the first one is the thread body. */
   comments: Comment[]
 }
+
+// Lessons (specs/007-lessons/contracts/rest-api.md).
+
+export type LessonProposalKind = 'new' | 'repeat'
+export type LessonProposalStatus = 'pending' | 'approved' | 'rejected' | 'superseded' | 'withdrawn'
+
+export interface LessonProposal {
+  kind: LessonProposalKind
+  status: LessonProposalStatus
+  author: Author
+  /** Review round at the time of the proposal. */
+  round: number
+  /** For `new`: the approved text once `approved`, else the proposed one; `null` for `repeat`. */
+  title: string | null
+  body: string | null
+  /** Lesson id a `repeat` repeats. */
+  repeats: string | null
+  /** Lesson id once approved. */
+  lesson: string | null
+  /** Rejection note. */
+  note: string | null
+  created_at: string
+  decided_at: string | null
+}
+
+export interface LessonOccurrence {
+  date: string
+  store_key: string
+  review: ReviewId
+  thread: ThreadId
+  branch: string
+  file: string
+  line_start: number
+  line_end: number
+}
+
+export interface Lesson {
+  id: string
+  title: string
+  count: number
+  created: string
+  updated: string
+  body: string
+  /** Relative to the repository root, with `/`. */
+  file: string
+  occurrences: LessonOccurrence[]
+}
+
+/** `GET /api/lessons`: `count` descending, then `id`; `skipped` lists files that cannot be read. */
+export interface LessonList {
+  lessons: Lesson[]
+  skipped: string[]
+  /** This work tree's store key: occurrences with it are reviews this UI can open. */
+  store_key: string
+}
+
+/** `POST /api/threads/{t}/lesson`: the human's own lesson, or a repeat of an existing one. */
+export type AuthorLessonBody = { title: string; body: string } | { repeats: string }
 
 export interface ReviewState {
   review: Review
@@ -178,12 +238,18 @@ export interface ReviewUpdatedEvent {
   data: { review: ReviewId; status: ReviewStatus }
 }
 
+export interface LessonUpdatedEvent {
+  type: 'lesson.updated'
+  data: { review: ReviewId; thread: ThreadId; status: LessonProposalStatus }
+}
+
 export type ApiEvent =
   | RoundCreatedEvent
   | CommentCreatedEvent
   | VerdictChangedEvent
   | ThreadUpdatedEvent
   | ReviewUpdatedEvent
+  | LessonUpdatedEvent
 
 export type ApiEventType = ApiEvent['type']
 
@@ -193,6 +259,7 @@ export const API_EVENT_TYPES: readonly ApiEventType[] = [
   'verdict.changed',
   'thread.updated',
   'review.updated',
+  'lesson.updated',
 ]
 
 /** `GET /api/reviews/{id}/rounds/{n}/file?path=`: file text in that round's snapshot. */

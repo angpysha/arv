@@ -1,6 +1,7 @@
 import { useRouter } from '../state/router'
 import { ErrorView } from './ErrorView'
 import { Layout } from './Layout'
+import { LessonsPage } from './LessonsPage'
 import { ReviewListPage } from './ReviewListPage'
 import { ReviewPage } from './ReviewPage'
 
@@ -13,6 +14,8 @@ export function App() {
     case 'review':
       // key: a different review is a different screen (fresh state, drafts stay in DraftsProvider).
       return <ReviewPage key={route.id} id={route.id} view={route.view} />
+    case 'lessons':
+      return <LessonsPage />
     default:
       return (
         <Layout>

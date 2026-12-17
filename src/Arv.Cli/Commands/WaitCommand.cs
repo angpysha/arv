@@ -3,6 +3,7 @@ using Arv.Cli.Cli;
 using Arv.Cli.Output;
 using Arv.Cli.Waiting;
 using Arv.Core;
+using Arv.Core.Lessons;
 
 namespace Arv.Cli.Commands;
 
@@ -80,13 +81,14 @@ public sealed class WaitCommand : ICommand
         var waiter = new VerdictWaiter(ctx.Store, ReviewLookup.Service(ctx));
         var outcome = waiter.Wait(reviewId, initial, TimeSpan.FromSeconds(timeout), cancellation);
         var state = outcome.State;
-        var next = outcome.TimedOut ? NextHints.WaitTimeout(reviewId.Format()) : ShowOutput.Next(state);
+        var lessons = new LessonService(ctx.Repo, ctx.Store).Requests(reviewId);
+        var next = outcome.TimedOut ? NextHints.WaitTimeout(reviewId.Format()) : ShowOutput.Next(state, lessons);
 
         ctx.Out.Write(ctx.Format switch
         {
-            OutputFormat.Json => ShowOutput.Json(state, next),
-            OutputFormat.Toon => ShowOutput.Toon(state, next),
-            _ => ShowOutput.Human(state, next),
+            OutputFormat.Json => ShowOutput.Json(state, next, lessons),
+            OutputFormat.Toon => ShowOutput.Toon(state, next, lessons),
+            _ => ShowOutput.Human(state, next, lessons),
         });
 
         return outcome.TimedOut ? ExitCodes.Timeout : ShowOutput.ExitCode(state);

@@ -1,4 +1,5 @@
 using Arv.Core.Diffs;
+using Arv.Core.Lessons;
 using Arv.Core.Reviews;
 
 namespace Arv.Cli.Daemon.Api;
@@ -40,7 +41,59 @@ internal sealed record ThreadDto(
     string Type,
     string Status,
     bool IsLesson,
+    LessonProposalDto? Lesson,
     IReadOnlyList<CommentDto> Comments);
+
+/// <summary>The current lesson proposal of a thread (specs/007-lessons/contracts/rest-api.md).</summary>
+internal sealed record LessonProposalDto(
+    string Kind,
+    string Status,
+    string Author,
+    int Round,
+    string? Title,
+    string? Body,
+    string? Repeats,
+    string? Lesson,
+    string? Note,
+    string CreatedAt,
+    string? DecidedAt);
+
+/// <summary>One line of a lesson's <c>## Occurrences</c>.</summary>
+internal sealed record LessonOccurrenceDto(
+    string Date,
+    string StoreKey,
+    string Review,
+    string Thread,
+    string Branch,
+    string File,
+    int LineStart,
+    int LineEnd);
+
+/// <summary>An approved lesson read from its file.</summary>
+internal sealed record LessonDto(
+    string Id,
+    string Title,
+    int Count,
+    string Created,
+    string Updated,
+    string Body,
+    string File,
+    IReadOnlyList<LessonOccurrenceDto> Occurrences);
+
+/// <summary>
+/// <c>GET /api/lessons</c>. <c>StoreKey</c> is this work tree's key, so a client can tell which occurrences are
+/// reviews it can open.
+/// </summary>
+internal sealed record LessonListDto(IReadOnlyList<LessonDto> Lessons, IReadOnlyList<string> Skipped, string StoreKey);
+
+/// <summary><c>POST /api/threads/{t}/lesson/approve</c>: <c>{}</c>, or the human's edit with both keys.</summary>
+internal sealed record ApproveLessonRequest(string? Title = null, string? Body = null);
+
+/// <summary><c>POST /api/threads/{t}/lesson</c>: title and body together, or repeats alone.</summary>
+internal sealed record AuthorLessonRequest(string? Title = null, string? Body = null, string? Repeats = null);
+
+/// <summary><c>POST /api/threads/{t}/lesson/reject</c>.</summary>
+internal sealed record RejectLessonRequest(string Note);
 
 internal sealed record ReviewStateDto(ReviewDto Review, IReadOnlyList<RoundDto> Rounds, IReadOnlyList<ThreadDto> Threads);
 
@@ -111,6 +164,8 @@ internal sealed record VerdictChangedEvent(string Review, int Round, string Verd
 
 internal sealed record ThreadUpdatedEvent(string Review, string Thread, string Status, bool IsLesson);
 
+internal sealed record LessonUpdatedEvent(string Review, string Thread, string Status);
+
 internal sealed record ReviewUpdatedEvent(string Review, string Status);
 
 /// <summary>Domain → wire mapping (data-model "Відображення доменних моделей на JSON").</summary>
@@ -143,7 +198,7 @@ internal static class ApiMapper
         c.Body,
         c.CreatedAt);
 
-    public static ThreadDto ToDto(ThreadView view)
+    public static ThreadDto ToDto(ThreadView view, LessonProposal? lesson)
     {
         var t = view.Thread;
         var comments = new CommentDto[view.Comments.Count];
@@ -163,10 +218,58 @@ internal static class ApiMapper
             t.Type.ToDbString(),
             t.Status.ToDbString(),
             t.IsLesson,
+            lesson is null ? null : ToDto(lesson),
             comments);
     }
 
-    public static ReviewStateDto ToDto(ReviewState state)
+    /// <summary>A thread with its current lesson proposal, read from <paramref name="options"/> (007).</summary>
+    public static ThreadDto ToThreadDto(ThreadView view, DaemonOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        ArgumentNullException.ThrowIfNull(options);
+        return ToDto(view, options.CreateLessons().Current(view.Thread.ReviewId).GetValueOrDefault(view.Thread.Id));
+    }
+
+    public static LessonListDto ToDto(LessonCatalog catalog, string storeKey)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        var lessons = catalog.Lessons
+            .Select(l => new LessonDto(
+                l.Id,
+                l.Title,
+                l.Count,
+                l.Created,
+                l.Updated,
+                l.Body,
+                l.RelativePath,
+                l.Occurrences
+                    .Select(o => new LessonOccurrenceDto(
+                        o.Date, o.StoreKey, o.Review.Format(), o.Thread.Format(), o.Branch, o.File, o.LineStart, o.LineEnd))
+                    .ToArray()))
+            .ToArray();
+        return new LessonListDto(lessons, catalog.Skipped.ToArray(), storeKey);
+    }
+
+    /// <summary>For <c>new</c>, the approved title and text once approved, else the proposed ones.</summary>
+    public static LessonProposalDto ToDto(LessonProposal p)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        var approved = p.Status == LessonProposalStatus.Approved && p.Kind == LessonProposalKind.New;
+        return new LessonProposalDto(
+            p.Kind.ToDbString(),
+            p.Status.ToDbString(),
+            p.Author.ToDbString(),
+            p.RoundNumber,
+            approved ? p.ApprovedTitle : p.Title,
+            approved ? p.ApprovedBody : p.Body,
+            p.Repeats,
+            p.Lesson,
+            p.Note,
+            p.CreatedAt,
+            p.DecidedAt);
+    }
+
+    public static ReviewStateDto ToDto(ReviewState state, IReadOnlyDictionary<ThreadId, LessonProposal> lessons)
     {
         var rounds = new RoundDto[state.Rounds.Count];
         for (var i = 0; i < rounds.Length; i++)
@@ -177,7 +280,8 @@ internal static class ApiMapper
         var threads = new ThreadDto[state.Threads.Count];
         for (var i = 0; i < threads.Length; i++)
         {
-            threads[i] = ToDto(state.Threads[i]);
+            var view = state.Threads[i];
+            threads[i] = ToDto(view, lessons.GetValueOrDefault(view.Thread.Id));
         }
 
         return new ReviewStateDto(ToDto(state.Review), rounds, threads);

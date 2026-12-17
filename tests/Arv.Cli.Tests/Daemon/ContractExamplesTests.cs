@@ -36,6 +36,7 @@ public sealed class ContractExamplesTests
         ["new_mode"] = JsonValueKind.String,
         ["old_line"] = JsonValueKind.Number,
         ["new_line"] = JsonValueKind.Number,
+        ["lesson"] = JsonValueKind.Object, // 007: Thread.lesson
     };
 
     // ---- rest-api.md ------------------------------------------------------------------------
@@ -88,6 +89,7 @@ public sealed class ContractExamplesTests
           "type": "blocking",
           "status": "open",
           "is_lesson": false,
+          "lesson": null,
           "comments": [ COMMENT ]
         }
         """.Replace("COMMENT", CommentExample, StringComparison.Ordinal);

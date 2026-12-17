@@ -16,6 +16,7 @@ namespace Arv.Cli.Daemon.Api;
 [JsonSerializable(typeof(ReviewListDto))]
 [JsonSerializable(typeof(ReviewStateDto))]
 [JsonSerializable(typeof(ThreadDto))]
+[JsonSerializable(typeof(LessonListDto))]
 [JsonSerializable(typeof(CommentDto))]
 [JsonSerializable(typeof(DiffDto))]
 [JsonSerializable(typeof(FileContentDto))]
@@ -23,6 +24,9 @@ namespace Arv.Cli.Daemon.Api;
 [JsonSerializable(typeof(CreateThreadRequest))]
 [JsonSerializable(typeof(CreateCommentRequest))]
 [JsonSerializable(typeof(VerdictRequest))]
+[JsonSerializable(typeof(ApproveLessonRequest))]
+[JsonSerializable(typeof(RejectLessonRequest))]
+[JsonSerializable(typeof(AuthorLessonRequest))]
 [JsonSerializable(typeof(DaemonInfoDto))]
 [JsonSerializable(typeof(StartRecordDto))]
 [JsonSerializable(typeof(RoundCreatedEvent))]
@@ -30,4 +34,5 @@ namespace Arv.Cli.Daemon.Api;
 [JsonSerializable(typeof(VerdictChangedEvent))]
 [JsonSerializable(typeof(ThreadUpdatedEvent))]
 [JsonSerializable(typeof(ReviewUpdatedEvent))]
+[JsonSerializable(typeof(LessonUpdatedEvent))]
 internal sealed partial class ApiJsonContext : JsonSerializerContext;

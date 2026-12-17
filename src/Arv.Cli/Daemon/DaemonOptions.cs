@@ -1,5 +1,6 @@
 using Arv.Cli.Web;
 using Arv.Core;
+using Arv.Core.Lessons;
 using Arv.Core.Reviews;
 using Arv.Core.Storage;
 using Microsoft.Extensions.FileProviders;
@@ -34,4 +35,7 @@ internal sealed class DaemonOptions
 
     /// <summary>A fresh service per request: <see cref="ReviewService"/> is not shared between threads (FR-014).</summary>
     public ReviewService CreateService() => new(Repo, Store, Git, Time);
+
+    /// <summary>A fresh lesson service per request (007).</summary>
+    public LessonService CreateLessons() => new(Repo, Store, Time);
 }

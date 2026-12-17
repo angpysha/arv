@@ -42,7 +42,7 @@ public sealed class DispatcherRepoTests
         var (code, @out, err) = Run(sub, [StoreCommand()], "probe");
 
         Assert.AreEqual(0, code, err);
-        Assert.AreEqual("2", @out);
+        Assert.AreEqual("3", @out);
         Assert.IsTrue(File.Exists(Path.Combine(repo.Root, ".arv", "arv.db")));
         Assert.IsFalse(Directory.Exists(Path.Combine(sub, ".arv")));
     }

@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using Arv.Cli.Daemon.Api;
+using Arv.Core.Lessons;
 using Arv.Core.Reviews;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -277,6 +278,9 @@ internal sealed partial class EventHub : IHostedService, IDisposable
             StoreChangeKind.CommentCreated => ("comment.created", System.Text.Json.JsonSerializer.Serialize(
                 new CommentCreatedEvent(review, change.Thread!.Value.Format(), change.Comment!.Value),
                 ApiJsonContext.Default.CommentCreatedEvent)),
+            StoreChangeKind.LessonUpdated => ("lesson.updated", System.Text.Json.JsonSerializer.Serialize(
+                new LessonUpdatedEvent(review, change.Thread!.Value.Format(), change.LessonStatus!.Value.ToDbString()),
+                ApiJsonContext.Default.LessonUpdatedEvent)),
             _ => throw new ArgumentOutOfRangeException(nameof(change), change.Kind, "unknown change kind"),
         };
         return "event: " + name + "\ndata: " + json + "\n\n";

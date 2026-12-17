@@ -200,8 +200,11 @@ public sealed class ReviewUiCycleTests
 
         var wait2 = RunArv(repo, "wait", "--timeout", "0");
         Assert.AreEqual(0, wait2.ExitCode, wait2.Stderr);
+        // t1 and t4 are marked as lessons without proposals, so 007 lists them (specs/007-lessons contracts/cli.md).
         Assert.AreEqual(
-            "review: r_1\nround: 2\nverdict: approved\nsummary: second\nthreads: []\nnext: Approved. Commit without changing files.\n",
+            "review: r_1\nround: 2\nverdict: approved\nsummary: second\nthreads: []\n"
+            + "lessons[2]{thread,file,lines,note,body}:\n  t1,a.txt,2,\"\",Why upper case?\n  t4,b.txt,2,\"\",Lower case B2?\n"
+            + "next: \"Approved. Propose each lesson with arv lesson propose <thread> --title <title> -m <text>, then commit without changing files.\"\n",
             Lf(wait2.Stdout));
         Assert.AreEqual(Lf(show2.Stdout), Lf(wait2.Stdout));
     }

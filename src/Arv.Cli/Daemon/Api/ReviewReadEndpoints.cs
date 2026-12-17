@@ -21,5 +21,6 @@ internal static class ReviewReadEndpoints
         GetRoundDiffEndpoint.Map(router, options);
         GetRoundFileEndpoint.Map(router, options);
         GetInterdiffEndpoint.Map(router, options);
+        ListLessonsEndpoint.Map(router, options);
     }
 }

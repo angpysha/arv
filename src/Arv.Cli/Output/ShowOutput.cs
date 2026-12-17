@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Arv.Core;
+using Arv.Core.Lessons;
 using Arv.Core.Reviews;
 
 namespace Arv.Cli.Output;
@@ -10,10 +11,13 @@ namespace Arv.Cli.Output;
 /// 005 contracts/cli.md, docs/plan.md §4.3). Only <c>open</c> threads are listed, by id; <c>round</c>,
 /// <c>verdict</c>, <c>note</c> and <c>summary</c> come from the latest round; <c>note</c> appears only when
 /// non-empty; <c>body</c> is the thread's first comment. <c>wait</c> on timeout passes its own <c>next</c>.
+/// Marked threads waiting for a lesson proposal (007 R-SHOW-1) add a <c>lessons</c> table after <c>threads</c>
+/// only when there are any, so without them the output is byte for byte as before.
 /// </summary>
 public static class ShowOutput
 {
     private static readonly string[] ThreadFields = ["id", "type", "file", "lines", "status", "body"];
+    private static readonly string[] LessonFields = ["thread", "file", "lines", "note", "body"];
 
     /// <summary>The latest round of <paramref name="state"/>; a review without rounds is corrupted data.</summary>
     public static Round LatestRound(ReviewState state)
@@ -28,9 +32,16 @@ public static class ShowOutput
     /// The <c>next</c> hint: closed takes precedence, then the latest round's verdict;
     /// <c>changes_requested</c> depends on open threads and the verdict note (005 contracts/cli.md).
     /// </summary>
-    public static string Next(ReviewState state)
+    public static string Next(ReviewState state) => Next(state, null);
+
+    /// <summary>
+    /// The <c>next</c> hint with lesson requests: <c>approved</c> and <c>pending</c> mention
+    /// <c>arv lesson propose</c> when <paramref name="lessons"/> is not empty (007 contracts/cli.md).
+    /// </summary>
+    public static string Next(ReviewState state, IReadOnlyList<LessonRequest>? lessons)
     {
         ArgumentNullException.ThrowIfNull(state);
+        var hasLessons = lessons is { Count: > 0 };
         if (state.Review.Status == ReviewStatus.Closed)
         {
             return NextHints.Closed;
@@ -39,10 +50,12 @@ public static class ShowOutput
         var round = LatestRound(state);
         return round.Verdict switch
         {
+            Verdict.Approved when hasLessons => NextHints.ApprovedWithLessons,
             Verdict.Approved => NextHints.Approved,
             Verdict.ChangesRequested when OpenThreads(state).Count > 0 => NextHints.ChangesRequested,
             Verdict.ChangesRequested when Note(round) is not null => NextHints.ChangesRequestedNote,
             Verdict.ChangesRequested => NextHints.ChangesRequestedBare,
+            _ when hasLessons => NextHints.PendingWithLessons(state.Review.Id.Format()),
             _ => NextHints.Pending(state.Review.Id.Format()),
         };
     }
@@ -68,8 +81,12 @@ public static class ShowOutput
     /// <summary>TOON (form of §4.3); <c>lines</c> is a bare number for one line, <c>N-M</c> otherwise.</summary>
     public static string Toon(ReviewState state) => Toon(state, Next(state));
 
-    /// <summary>TOON with an explicit <c>next</c> (used by <c>wait</c> on timeout).</summary>
-    public static string Toon(ReviewState state, string next)
+    /// <summary>TOON with lesson requests and the <c>next</c> that follows from them.</summary>
+    public static string Toon(ReviewState state, IReadOnlyList<LessonRequest> lessons) =>
+        Toon(state, Next(state, lessons), lessons);
+
+    /// <summary>TOON with an explicit <c>next</c> (used by <c>wait</c> on timeout) and optional lesson requests.</summary>
+    public static string Toon(ReviewState state, string next, IReadOnlyList<LessonRequest>? lessons = null)
     {
         ArgumentNullException.ThrowIfNull(next);
         var round = LatestRound(state);
@@ -97,9 +114,29 @@ public static class ShowOutput
             writer.Field("note", note);
         }
 
-        return writer
+        writer
             .Field("summary", round.Summary)
-            .Table("threads", ThreadFields, rows)
+            .Table("threads", ThreadFields, rows);
+        if (lessons is { Count: > 0 })
+        {
+            var lessonRows = new List<IReadOnlyList<ToonCell>>();
+            foreach (var request in lessons)
+            {
+                var t = request.Thread.Thread;
+                lessonRows.Add(
+                [
+                    t.Id.Format(),
+                    t.File,
+                    t.LineStart == t.LineEnd ? ToonCell.FromInt64(t.LineStart) : ToonCell.FromString(Lines(t)),
+                    request.Note ?? string.Empty,
+                    Body(request.Thread),
+                ]);
+            }
+
+            writer.Table("lessons", LessonFields, lessonRows);
+        }
+
+        return writer
             .Field("next", next)
             .ToString();
     }
@@ -107,8 +144,15 @@ public static class ShowOutput
     /// <summary>JSON: the same fields; <c>threads</c> is an array of objects (possibly empty), <c>lines</c> always a string.</summary>
     public static string Json(ReviewState state) => Json(state, Next(state));
 
-    /// <summary>JSON with an explicit <c>next</c> (used by <c>wait</c> on timeout).</summary>
-    public static string Json(ReviewState state, string next)
+    /// <summary>JSON with lesson requests and the <c>next</c> that follows from them.</summary>
+    public static string Json(ReviewState state, IReadOnlyList<LessonRequest> lessons) =>
+        Json(state, Next(state, lessons), lessons);
+
+    /// <summary>
+    /// JSON with an explicit <c>next</c> and optional lesson requests; <c>lessons</c> is an array of objects
+    /// (<c>note</c> a string or <c>null</c>) after <c>threads</c>, absent when empty.
+    /// </summary>
+    public static string Json(ReviewState state, string next, IReadOnlyList<LessonRequest>? lessons = null)
     {
         ArgumentNullException.ThrowIfNull(next);
         var round = LatestRound(state);
@@ -139,6 +183,32 @@ public static class ShowOutput
             }
 
             w.WriteEndArray();
+            if (lessons is { Count: > 0 })
+            {
+                w.WriteStartArray("lessons");
+                foreach (var request in lessons)
+                {
+                    var t = request.Thread.Thread;
+                    w.WriteStartObject();
+                    w.WriteString("thread", t.Id.Format());
+                    w.WriteString("file", t.File);
+                    w.WriteString("lines", Lines(t));
+                    if (request.Note is { } lessonNote)
+                    {
+                        w.WriteString("note", lessonNote);
+                    }
+                    else
+                    {
+                        w.WriteNull("note");
+                    }
+
+                    w.WriteString("body", Body(request.Thread));
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+            }
+
             w.WriteString("next", next);
         });
     }
@@ -146,8 +216,12 @@ public static class ShowOutput
     /// <summary>Short human text for a terminal; a thread body is shown by its first line only.</summary>
     public static string Human(ReviewState state) => Human(state, Next(state));
 
-    /// <summary>Human text with an explicit <c>next</c> (used by <c>wait</c> on timeout).</summary>
-    public static string Human(ReviewState state, string next)
+    /// <summary>Human text with lesson requests and the <c>next</c> that follows from them.</summary>
+    public static string Human(ReviewState state, IReadOnlyList<LessonRequest> lessons) =>
+        Human(state, Next(state, lessons), lessons);
+
+    /// <summary>Human text with an explicit <c>next</c> and optional lesson requests (listed after the threads).</summary>
+    public static string Human(ReviewState state, string next, IReadOnlyList<LessonRequest>? lessons = null)
     {
         ArgumentNullException.ThrowIfNull(next);
         var round = LatestRound(state);
@@ -176,6 +250,22 @@ public static class ShowOutput
                     .Append(' ').Append(t.Type.ToDbString().PadRight(typeWidth))
                     .Append(' ').Append(t.File).Append(':').Append(Lines(t))
                     .Append("  ").Append(FirstLine(Body(view))).Append('\n');
+            }
+        }
+
+        if (lessons is { Count: > 0 })
+        {
+            sb.Append("Lessons to propose (").Append(lessons.Count.ToString(CultureInfo.InvariantCulture)).Append("):\n");
+            foreach (var request in lessons)
+            {
+                var t = request.Thread.Thread;
+                sb.Append("  ").Append(t.Id.Format())
+                    .Append(' ').Append(t.File).Append(':').Append(Lines(t))
+                    .Append("  ").Append(FirstLine(Body(request.Thread))).Append('\n');
+                if (request.Note is { } rejected)
+                {
+                    sb.Append("      rejected: ").Append(FirstLine(rejected)).Append('\n');
+                }
             }
         }
 
